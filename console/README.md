@@ -23,7 +23,14 @@ People log in with their **own ClickHouse user**. ClickHouse decides what they s
 **Keys:** `Ctrl+K` searches pages, tables and users. In the SQL editor `Ctrl+Enter` runs, `Ctrl+Space` completes. Tables can be sorted, filtered and copied. The address of a page contains its filters, so you can send it to a colleague.
 
 ## Install
-On any machine with Podman 5 that reaches port 8123 of all nodes. An administration host is better than a database node. As a normal user:
+On any machine with Podman 4.9 or newer that reaches port 8123 of all nodes. An administration host is better than a database node.
+
+It also needs `podman-compose` and, on Ubuntu, `iptables`. Without `iptables` the start fails with `netavark: No such file or directory`. Machines prepared with `scripts/host-setup.sh` have both. On another Ubuntu machine:
+```bash
+sudo apt-get install podman uidmap passt slirp4netns fuse-overlayfs dbus-user-session iptables pipx
+pipx install podman-compose==1.6.0 && pipx ensurepath      # as the normal user, then log in again
+```
+As a normal user:
 ```bash
 cd console
 mkdir -p config
@@ -263,8 +270,10 @@ The last command creates and deletes the databases `console_test*` and users `co
 ## Tested
 Unit tests, and integration tests against three servers with ClickHouse 26.8.73.10 and 26.12.5.12. Dropping and restoring a replica was done by hand on 26.8.
 
+Rootless Podman, with the steps of this document: Ubuntu 24.04 (Podman 4.9.3) and Rocky Linux 9 (Podman 5.8.2), both as test machines in containers. Build, rights of `secret.json`, health check, login, all main pages, an SQL query, a confirmed change, and the automatic start after the user session was restarted.
+
 ## Not tested
-- Rootless Podman and SELinux: the image was tested with Docker only, with the same restrictions.
+- SELinux and AppArmor in enforcing mode, and a reboot of a real machine.
 - Backup, restore and cancelling a backup from version 2 of the console: the test servers had no S3.
 - Several shards. The rules for shards are only covered by unit tests with a simulated server.
 - A cluster with much data, a screen reader, Firefox and Safari. Pages were checked in Chrome.

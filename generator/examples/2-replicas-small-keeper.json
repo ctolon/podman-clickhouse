@@ -1,0 +1,13 @@
+{
+  "shards": 1,
+  "replicas": 2,
+  "ram_gb": 64,
+  "cpus": 16,
+  "disk_gb": 2000,
+  "nodes": [ { "ip": "10.0.0.11" }, { "ip": "10.0.0.12" } ],
+  "keeper_nodes": [
+    { "id": 3, "ip": "10.0.0.13", "ram_gb": 4, "cpus": 2, "disk_gb": 40 },
+    { "id": 4, "ip": "10.0.0.14", "ram_gb": 4, "cpus": 2, "disk_gb": 40 },
+    { "id": 5, "ip": "10.0.0.15", "ram_gb": 4, "cpus": 2, "disk_gb": 40 }
+  ]
+}

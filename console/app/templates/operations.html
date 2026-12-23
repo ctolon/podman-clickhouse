@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block main %}
+<h1>Operations</h1>
+<p class="lead">Every action shows its SQL before it runs. Work on one node at a time.</p>
+<div class="forms">
+<form method="post" action="/operations/kill">{{ m.csrf() }}<h3>Stop the queries of a user</h3>
+{{ m.pick("User", "user", "users") }}{{ m.node_select(all=true) }}<p>To stop a single query use the page <a href="/queries">Queries</a>, for a mutation <a href="/merges">Merges</a>.</p><button>Review</button></form>
+<form method="post" action="/operations/replica">{{ m.csrf() }}<h3>Repair a replica</h3>
+{{ m.table_fields(database, table) }}{{ m.node_select() }}
+<fieldset><legend>Action</legend>
+<label class="check"><input type="radio" name="action" value="sync" checked> Wait until it has caught up (SYNC)</label>
+<label class="check"><input type="radio" name="action" value="light"> The same without waiting for merges (LIGHTWEIGHT)</label>
+<label class="check"><input type="radio" name="action" value="restart"> Restart its Keeper session (RESTART)</label></fieldset>
+<button>Review</button></form>
+<form method="post" action="/operations/merges">{{ m.csrf() }}<h3>Stop or start background work</h3>
+<label>Work <select name="work">{% for k, t in work.items() %}<option value="{{ k }}">{{ t|capitalize if t[0] != 't' else 'The' ~ t[3:] }}</option>{% endfor %}</select></label>
+{{ m.table_fields(database, table, false) }}{{ m.node_select(all=true) }}
+<fieldset><legend>Action</legend>
+<label class="check"><input type="radio" name="action" value="start" checked> Start</label>
+<label class="check"><input type="radio" name="action" value="stop"> Stop</label></fieldset>
+<p>Without a table it applies to the whole node.</p><button>Review</button></form>
+<form method="post" action="/operations/optimize">{{ m.csrf() }}<h3>Merge parts now (OPTIMIZE)</h3>
+{{ m.table_fields(database, table) }}{{ m.pick("Partition ID", "partition", "partitions", false, with="database,table", placeholder="empty: ClickHouse chooses") }}
+<label class="check"><input type="checkbox" name="final" value="1"> FINAL: merge everything into one part</label>
+<p>Runs once per shard.</p><button>Review</button></form>
+<form method="post" action="/operations/system">{{ m.csrf() }}<h3>Server commands</h3>
+<label>Command <select name="command" required><option value="">Choose</option>{% for k, x in commands.items() %}<option value="{{ k }}">{{ x[1] }}</option>{% endfor %}</select></label>
+{{ m.node_select(all=true) }}<p>To load one dictionary or refresh one view, use the page <a href="/objects">Views, dictionaries</a>.</p><button>Review</button></form>
+</div>
+{% endblock %}

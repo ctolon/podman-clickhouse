@@ -1,0 +1,70 @@
+# Topology and machine size go into generator/chgen.py, which returns every configuration file of this node
+- name: Collect the topology
+  ansible.builtin.set_fact:
+    ch_all_hosts: "{{ (groups['clickhouse'] + groups['keeper']) | unique }}"
+    ch_shard_names: "{{ groups['clickhouse'] | map('extract', hostvars) | map(attribute='shard', default=1) | map('int') | unique | sort }}"
+    ch_keeper_ids: "{{ groups['keeper'] | map('extract', hostvars, 'node_id') | map('int') | sort }}"
+    ch_ids: "{{ groups['clickhouse'] | map('extract', hostvars, 'node_id') | map('int') | sort }}"
+    ch_has_server: "{{ inventory_hostname in groups['clickhouse'] }}"
+    ch_has_keeper: "{{ inventory_hostname in groups['keeper'] }}"
+    ch_node_ip: "{{ node_ip | default(ansible_host) }}"
+
+- name: Group the nodes by shard
+  ansible.builtin.set_fact:
+    ch_shards: >-
+      {%- set out = [] -%}
+      {%- for s in ch_shard_names -%}
+      {%-   set ids = [] -%}
+      {%-   for h in groups['clickhouse'] if hostvars[h].shard | default(1) | int == s | int -%}
+      {%-     set _ = ids.append(hostvars[h].node_id | int) -%}
+      {%-   endfor -%}
+      {%-   set _ = out.append(ids | sort) -%}
+      {%- endfor -%}
+      {{ out }}
+
+- name: Check the inventory
+  ansible.builtin.assert:
+    quiet: true
+    that:
+      - ch_all_hosts | map('extract', hostvars, 'node_id') | unique | length == ch_all_hosts | length
+      - ch_ids | min > 0
+      - ch_keeper_ids | length in [1, 3, 5]
+      - ch_shards | map('length') | unique | length == 1
+      - ch_shard_names | list == range(1, ch_shard_names | length + 1) | list
+      - ch_backup_node_id | int in ch_ids
+      - not (ch_langfuse_enabled | bool) or (ch_langfuse_cidr | length > 0 and ch_shards | length == 1)
+    fail_msg: >-
+      Check the inventory: node_id must be set, positive and unique; the keeper group needs 1, 3 or 5 hosts;
+      shards are numbered from 1 and all have the same number of nodes; ch_backup_node_id must be a clickhouse host;
+      Langfuse needs ch_langfuse_cidr and exactly one shard.
+
+- name: Find the size of the data disk
+  ansible.builtin.shell: |
+    d={{ ch_data_root | quote }}; [ -d "$d" ] || d=/
+    df -Pk "$d" | awk 'END{print int($2/1048576)}'
+  register: ch_df
+  changed_when: false
+  check_mode: false
+  when: ch_disk_gb is not defined
+
+- name: Calculate the configuration
+  ansible.builtin.set_fact:
+    ch_node: "{{ ch_input | ch_node }}"
+  vars:
+    ch_input:
+      node_id: "{{ node_id }}"
+      shards: "{{ ch_shards }}"
+      keeper_ids: "{{ ch_keeper_ids }}"
+      ram_mb: "{{ ch_ram_mb | default(ansible_facts['memtotal_mb'] | default(0)) }}"
+      cpus: "{{ ch_cpus | default(ansible_facts['processor_vcpus'] | default(1)) }}"
+      disk_gb: "{{ ch_disk_gb | default(ch_df.stdout | default(0)) }}"
+      server_mem_mb: "{{ ch_server_mem_mb | default('') }}"
+      keeper_mem_mb: "{{ ch_keeper_mem_mb | default('') }}"
+      insert_quorum: "{{ ch_insert_quorum | default('') }}"
+      langfuse: "{{ ch_langfuse_enabled | bool }}"
+      registry: "{{ ch_image_registry }}"
+      selinux: "{{ (ansible_facts['selinux'] | default({}, true)).status | default('disabled') == 'enabled' }}"
+
+- name: Show the sizing
+  ansible.builtin.debug:
+    msg: "{{ ch_node.summary }}"

@@ -1,0 +1,122 @@
+<clickhouse>
+    <!-- Node IPs are needed because cluster() queries reach other nodes under the user's own identity -->
+    <users>
+        <!-- default: localhost only, admin password, practically no privileges -->
+        <default replace="1">
+            <password_sha256_hex from_env="ADMIN_PASSWORD_SHA256"/>
+            <networks>
+                <ip>127.0.0.1</ip>
+            </networks>
+            <profile>default</profile>
+            <quota>default</quota>
+            <grants>
+                <query>GRANT SELECT ON system.one</query>
+            </grants>
+        </default>
+        <admin replace="1">
+            <password_sha256_hex from_env="ADMIN_PASSWORD_SHA256"/>
+            <networks>
+                <ip>127.0.0.1</ip>
+                <ip from_env="NODE1_IP"/>
+                <ip from_env="NODE2_IP"/>
+                <ip from_env="NODE3_IP"/>
+                <ip from_env="ADMIN_CIDR"/>
+            </networks>
+            <profile>default</profile>
+            <quota>default</quota>
+            <access_management>1</access_management>
+            <named_collection_control>1</named_collection_control>
+            <show_named_collections_secrets>0</show_named_collections_secrets>
+        </admin>
+        <app_rw replace="1">
+            <password_sha256_hex from_env="APP_RW_PASSWORD_SHA256"/>
+            <networks>
+                <ip>127.0.0.1</ip>
+                <ip from_env="NODE1_IP"/>
+                <ip from_env="NODE2_IP"/>
+                <ip from_env="NODE3_IP"/>
+                <ip from_env="APP_CIDR"/>
+            </networks>
+            <profile>app_rw</profile>
+            <quota>app</quota>
+            <grants>
+                <query>GRANT SELECT, INSERT, ALTER, CREATE TABLE, CREATE VIEW, DROP TABLE, DROP VIEW, TRUNCATE, OPTIMIZE, SHOW ON app.*</query>
+                <query>GRANT CLUSTER ON *.*</query>
+            </grants>
+        </app_rw>
+        <app_ro replace="1">
+            <password_sha256_hex from_env="APP_RO_PASSWORD_SHA256"/>
+            <networks>
+                <ip>127.0.0.1</ip>
+                <ip from_env="NODE1_IP"/>
+                <ip from_env="NODE2_IP"/>
+                <ip from_env="NODE3_IP"/>
+                <ip from_env="APP_CIDR"/>
+            </networks>
+            <profile>app_ro</profile>
+            <quota>app</quota>
+            <grants>
+                <query>GRANT SELECT, SHOW ON app.*</query>
+                <query>GRANT REMOTE ON *.*</query>
+            </grants>
+        </app_ro>
+        <!-- Grants follow the Langfuse v4 self-hosting documentation, limited to its own database -->
+        <langfuse replace="1">
+            <password_sha256_hex from_env="LANGFUSE_PASSWORD_SHA256"/>
+            <networks>
+                <ip>127.0.0.1</ip>
+                <ip from_env="NODE1_IP"/>
+                <ip from_env="NODE2_IP"/>
+                <ip from_env="NODE3_IP"/>
+                <ip from_env="LANGFUSE_CIDR"/>
+            </networks>
+            <profile>langfuse</profile>
+            <quota>default</quota>
+            <grants>
+                <query>GRANT SELECT, INSERT, ALTER, CREATE TABLE, CREATE VIEW, DROP TABLE, DROP VIEW, TRUNCATE, OPTIMIZE, SHOW ON langfuse.*</query>
+                <query>GRANT SYSTEM SYNC REPLICA, SYSTEM MERGES ON langfuse.*</query>
+                <query>GRANT SELECT(database, table, name, partition, partition_id, active, rows) ON system.parts</query>
+                <query>GRANT SELECT(database, table, is_done) ON system.mutations</query>
+                <query>GRANT SELECT(database, name, engine) ON system.tables</query>
+                <query>GRANT SELECT ON system.processes</query>
+                <!-- Not in the Langfuse documentation, but its background migrations read it -->
+                <query>GRANT SELECT ON system.replicas</query>
+                <query>GRANT SELECT ON system.query_log*</query>
+                <query>GRANT REMOTE ON *.*</query>
+                <query>GRANT CLUSTER ON *.*</query>
+            </grants>
+        </langfuse>
+        <backup replace="1">
+            <password_sha256_hex from_env="BACKUP_PASSWORD_SHA256"/>
+            <networks>
+                <ip>127.0.0.1</ip>
+            </networks>
+            <profile>default</profile>
+            <quota>default</quota>
+            <grants>
+                <query>GRANT BACKUP, SHOW, CLUSTER ON *.*</query>
+                <query>GRANT S3 ON *.*</query>
+                <query>GRANT NAMED COLLECTION ON backup_s3</query>
+                <query>GRANT SELECT ON system.*</query>
+            </grants>
+        </backup>
+        <monitor replace="1">
+            <password_sha256_hex from_env="MONITOR_PASSWORD_SHA256"/>
+            <networks>
+                <ip>127.0.0.1</ip>
+                <ip from_env="NODE1_IP"/>
+                <ip from_env="NODE2_IP"/>
+                <ip from_env="NODE3_IP"/>
+                <ip from_env="MONITORING_CIDR"/>
+            </networks>
+            <profile>monitor</profile>
+            <quota>default</quota>
+            <grants>
+                <!-- SHOW is required: system.replicas and system.parts hide tables the user cannot see -->
+                <query>GRANT SELECT ON system.*</query>
+                <query>GRANT SHOW TABLES, SHOW COLUMNS ON *.*</query>
+                <query>GRANT REMOTE ON *.*</query>
+            </grants>
+        </monitor>
+    </users>
+</clickhouse>

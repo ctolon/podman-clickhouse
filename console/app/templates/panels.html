@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block main %}
+<h1>{{ title }}</h1>
+{% for p in panels %}{{ m.panel(p) }}{% endfor %}
+{% endblock %}

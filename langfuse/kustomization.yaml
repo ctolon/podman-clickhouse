@@ -1,0 +1,25 @@
+# Langfuse v4 on Kubernetes, storing traces in the external ClickHouse cluster. See docs/LANGFUSE.md
+# Edit the values marked CHANGE_ME in k8s/config.yaml, k8s/web.yaml and k8s/networkpolicy.yaml, then run ./deploy-k8s.sh
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: langfuse
+resources:
+  - k8s/namespace.yaml
+  - k8s/config.yaml
+  - k8s/networkpolicy.yaml
+  - k8s/clickhouse-proxy.yaml
+  - k8s/postgres.yaml
+  - k8s/redis.yaml
+  - k8s/migrate.yaml
+  - k8s/web.yaml
+  - k8s/worker.yaml
+configMapGenerator:
+  - name: clickhouse-proxy
+    files: [haproxy.cfg]
+    options:
+      labels: { stage: deps }
+images:
+  - name: docker.io/langfuse/langfuse
+    newTag: 4.101.0
+  - name: docker.io/langfuse/langfuse-worker
+    newTag: 4.101.0          # always the same version as web

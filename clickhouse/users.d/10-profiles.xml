@@ -1,0 +1,99 @@
+<clickhouse>
+    <profiles>
+        <default>
+            <max_threads>4</max_threads>
+            <max_memory_usage>4294967296</max_memory_usage>
+            <max_memory_usage_for_user>6442450944</max_memory_usage_for_user>
+            <max_bytes_before_external_group_by>2147483648</max_bytes_before_external_group_by>
+            <max_bytes_before_external_sort>2147483648</max_bytes_before_external_sort>
+            <use_uncompressed_cache>0</use_uncompressed_cache>
+            <log_queries>1</log_queries>
+            <!-- Profiler off: trace_log is disabled -->
+            <query_profiler_real_time_period_ns>0</query_profiler_real_time_period_ns>
+            <query_profiler_cpu_time_period_ns>0</query_profiler_cpu_time_period_ns>
+            <distributed_ddl_task_timeout>180</distributed_ddl_task_timeout>
+        </default>
+
+        <app_rw>
+            <profile>default</profile>
+            <!-- Analytics share the server with Langfuse: 3 GiB per query, 4 GiB per user -->
+            <max_memory_usage>3221225472</max_memory_usage>
+            <max_memory_usage_for_user>4294967296</max_memory_usage_for_user>
+            <max_bytes_before_external_group_by>1610612736</max_bytes_before_external_group_by>
+            <max_bytes_before_external_sort>1610612736</max_bytes_before_external_sort>
+            <max_execution_time>300</max_execution_time>
+            <max_concurrent_queries_for_user>40</max_concurrent_queries_for_user>
+            <!-- INSERT is acknowledged once 2 of 3 replicas have it: losing one VM loses no data -->
+            <insert_quorum>2</insert_quorum>
+            <insert_quorum_parallel>1</insert_quorum_parallel>
+            <insert_quorum_timeout>60000</insert_quorum_timeout>
+            <!-- Batches small INSERTs on the server (prevents "too many parts") -->
+            <async_insert>1</async_insert>
+            <wait_for_async_insert>1</wait_for_async_insert>
+            <constraints>
+                <max_memory_usage><max>3221225472</max></max_memory_usage>
+                <max_memory_usage_for_user><readonly/></max_memory_usage_for_user>
+                <max_execution_time><min>1</min><max>3600</max></max_execution_time>
+                <!-- query_log is the audit trail: users cannot switch it off for themselves -->
+                <log_queries><readonly/></log_queries>
+                <log_queries_probability><readonly/></log_queries_probability>
+                <log_queries_min_type><readonly/></log_queries_min_type>
+                <log_queries_min_query_duration_ms><readonly/></log_queries_min_query_duration_ms>
+                <log_queries_cut_to_length><readonly/></log_queries_cut_to_length>
+            </constraints>
+        </app_rw>
+
+        <app_ro>
+            <profile>default</profile>
+            <!-- Analytics share the server with Langfuse: 3 GiB per query, 4 GiB per user -->
+            <max_memory_usage>3221225472</max_memory_usage>
+            <max_memory_usage_for_user>4294967296</max_memory_usage_for_user>
+            <max_bytes_before_external_group_by>1610612736</max_bytes_before_external_group_by>
+            <max_bytes_before_external_sort>1610612736</max_bytes_before_external_sort>
+            <readonly>2</readonly>
+            <max_execution_time>60</max_execution_time>
+            <max_concurrent_queries_for_user>30</max_concurrent_queries_for_user>
+            <constraints>
+                <max_memory_usage><max>3221225472</max></max_memory_usage>
+                <max_memory_usage_for_user><readonly/></max_memory_usage_for_user>
+                <max_execution_time><min>1</min><max>300</max></max_execution_time>
+                <!-- query_log is the audit trail: users cannot switch it off for themselves -->
+                <log_queries><readonly/></log_queries>
+                <log_queries_probability><readonly/></log_queries_probability>
+                <log_queries_min_type><readonly/></log_queries_min_type>
+                <log_queries_min_query_duration_ms><readonly/></log_queries_min_query_duration_ms>
+                <log_queries_cut_to_length><readonly/></log_queries_cut_to_length>
+            </constraints>
+        </app_ro>
+
+        <langfuse>
+            <profile>default</profile>
+            <max_memory_usage>3221225472</max_memory_usage>
+            <max_memory_usage_for_user>4294967296</max_memory_usage_for_user>
+            <max_bytes_before_external_group_by>1610612736</max_bytes_before_external_group_by>
+            <max_bytes_before_external_sort>1610612736</max_bytes_before_external_sort>
+            <max_concurrent_queries_for_user>60</max_concurrent_queries_for_user>
+            <!-- Langfuse sends its own timeouts (30 s for the UI, 10 minutes for deletions) -->
+            <max_execution_time>600</max_execution_time>
+            <insert_quorum>2</insert_quorum>
+            <insert_quorum_parallel>1</insert_quorum_parallel>
+            <insert_quorum_timeout>60000</insert_quorum_timeout>
+            <async_insert>1</async_insert>
+            <wait_for_async_insert>1</wait_for_async_insert>
+            <!-- The langfuse database is Replicated and propagates DDL itself, so ON CLUSTER in the migrations is redundant -->
+            <ignore_on_cluster_for_replicated_database>1</ignore_on_cluster_for_replicated_database>
+            <constraints>
+                <max_memory_usage><max>3221225472</max></max_memory_usage>
+                <max_memory_usage_for_user><readonly/></max_memory_usage_for_user>
+            </constraints>
+        </langfuse>
+
+        <monitor>
+            <profile>default</profile>
+            <readonly>2</readonly>
+            <max_execution_time>20</max_execution_time>
+            <max_memory_usage>536870912</max_memory_usage>
+            <log_queries>0</log_queries>
+        </monitor>
+    </profiles>
+</clickhouse>

@@ -1,0 +1,75 @@
+{% macro csrf() %}<input type="hidden" name="csrf" value="{{ session.csrf }}">{% endmacro %}
+
+{% macro state(kind, text) %}<span class="state {{ kind if kind in ('ok', 'warn', 'bad') else '' }}">{{ text }}</span>{% endmacro %}
+
+{% macro tabs(items, current, base, name="view", more={}) %}
+<nav class="tabs" aria-label="Views"><ul>{% for key, title in items %}<li><a href="{{ link(base, **dict(more, **{name: key})) }}"{% if key == current %} aria-current="page"{% endif %}>{{ title }}</a></li>{% endfor %}</ul></nav>
+{% endmacro %}
+
+{% macro panel(p) %}
+<section class="panel" id="{{ p.id }}">
+<h2>{{ p.title }}{% if p.rows %} <small>{{ p.rows|length }}</small>{% endif %}</h2>
+{% for e in p.errors %}<p class="alert bad" role="status">{{ e }}</p>{% endfor %}
+{% if p.rows %}
+{% set buttons = p.rows|selectattr(1)|list|length > 0 %}
+<div class="scroll" tabindex="0" role="region" aria-label="{{ p.title }}">
+<table data-tools>
+<thead><tr>{% for name, kind in p.columns %}<th scope="col"{% if kind in NUMBERS %} class="num"{% endif %}>{{ name }}</th>{% endfor %}{% if buttons %}<th scope="col" class="act" data-fixed>Action</th>{% endif %}</tr></thead>
+<tbody>
+{% for cells, forms in p.rows %}
+<tr>
+{%- for c in cells -%}
+<td{% if c.kind in NUMBERS %} class="num"{% elif c.kind == 'code' %} class="code"{% elif c.text|length > 60 %} class="long"{% endif %}{% if c.raw != '' %} data-v="{{ c.raw }}"{% endif %}>
+{%- if c.state %}{{ state(c.state, c.text) }}{% elif c.href %}<a href="{{ c.href }}"{% if c.kind == 'code' %} class="clip"{% endif %}>{{ c.text }}</a>{% else %}{{ c.text }}{% endif -%}
+</td>
+{%- endfor -%}
+{% if buttons %}<td class="act">{% for f in forms %}<form method="post" action="{{ f.url }}">{{ csrf() }}{% for k, v in f.fields.items() %}<input type="hidden" name="{{ k }}" value="{{ v }}">{% endfor %}<button class="quiet small">{{ f.label }}</button></form>{% endfor %}</td>{% endif %}
+</tr>
+{% endfor %}
+</tbody>
+</table>
+</div>
+{% elif not p.errors %}
+<p class="empty">{{ p.empty }}</p>
+{% endif %}
+{% if p.note %}<p class="note">{{ p.note }}</p>{% endif %}
+</section>
+{% endmacro %}
+
+{% macro chart(g) %}
+<figure class="panel chart">
+<figcaption>{{ g.title }}</figcaption>
+{% if g.svg %}
+<div class="plot" data-points="{{ g.points }}">{{ g.svg }}</div>
+<div class="span"><time data-t="{{ g.first }}"></time><time data-t="{{ g.last }}"></time></div>
+<table><thead><tr><th scope="col">Node</th><th scope="col" class="num">Now</th><th scope="col" class="num">Average</th><th scope="col" class="num">Highest</th></tr></thead>
+<tbody>{% for r in g.rows %}<tr><td><i class="key k{{ r.slot }}"></i>{{ r.name }}</td><td class="num">{{ r.now }}</td><td class="num">{{ r.average }}</td><td class="num">{{ r.highest }}</td></tr>{% endfor %}</tbody></table>
+{% else %}<p class="empty">No history yet, or no rights for system.metric_log.</p>{% endif %}
+</figure>
+{% endmacro %}
+
+{% macro period(p, periods) %}
+<label>Period <select name="hours">{% if p.from %}<option value="">Custom</option>{% endif %}{% for k, t in periods %}<option value="{{ k }}"{% if k == p.hours %} selected{% endif %}>{{ t }}</option>{% endfor %}</select></label>
+<details class="custom"{% if p.from %} open{% endif %}><summary>From and to (UTC)</summary><div class="row">
+<label>From <input type="datetime-local" name="from" value="{{ p.from }}"></label><label>To <input type="datetime-local" name="to" value="{{ p.to }}"></label></div></details>
+{% endmacro %}
+
+{% macro node_select(all=false, any=false, selected="") %}
+<label>Node
+<select name="node"{% if not any %} required{% endif %}>
+{% if any %}<option value="">Any reachable node</option>{% elif nodes|length > 1 %}<option value="">Choose</option>{% endif %}
+{% for n in nodes %}<option{% if n == selected %} selected{% endif %}>{{ n }}</option>{% endfor %}
+{% if all %}<option value="all">All nodes</option>{% endif %}
+</select></label>
+{% endmacro %}
+
+{% macro pick(label, name, kind, required=true, value="", with="", placeholder="", help="", multi=false) %}
+<label>{{ label }} <input name="{{ name }}" value="{{ value }}" data-suggest="{{ kind }}"{% if with %} data-with="{{ with }}"{% endif %}{% if multi %} data-multi{% endif %}{% if required %} required{% endif %} placeholder="{{ placeholder }}" autocomplete="off" autocapitalize="none" spellcheck="false">{% if help %}<small>{{ help }}</small>{% endif %}</label>
+{% endmacro %}
+
+{% macro table_fields(database="", table="", required=true) %}
+{{ pick("Database", "database", "databases", required, database) }}
+{{ pick("Table", "table", "tables", required, table, "database") }}
+{% endmacro %}
+
+{% macro this(t) %}{{ csrf() }}<input type="hidden" name="database" value="{{ t.database }}"><input type="hidden" name="table" value="{{ t.table }}">{% endmacro %}

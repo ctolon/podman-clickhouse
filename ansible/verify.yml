@@ -1,0 +1,33 @@
+# Runs the health check on every node and the end-to-end smoke test on one. Changes nothing permanently.
+- name: Verify the cluster
+  hosts: clickhouse
+  become: true
+  become_user: "{{ ch_service_user }}"
+  gather_facts: false
+  roles: [common]
+  tasks:
+    - name: Find the user ID
+      ansible.builtin.command: id -u
+      register: ch_id
+      changed_when: false
+    - name: Health check
+      ansible.builtin.command: ./scripts/healthcheck.sh
+      args: { chdir: "{{ ch_project_dir }}" }
+      environment: { XDG_RUNTIME_DIR: "/run/user/{{ ch_id.stdout }}" }
+      register: ch_health
+      changed_when: false
+      ignore_errors: true
+    - name: Smoke test
+      ansible.builtin.command: ./scripts/smoke-test.sh
+      args: { chdir: "{{ ch_project_dir }}" }
+      environment: { XDG_RUNTIME_DIR: "/run/user/{{ ch_id.stdout }}" }
+      register: ch_smoke
+      changed_when: false
+      run_once: true
+    - name: Show the results
+      ansible.builtin.debug:
+        msg: "{{ (ch_health.stdout_lines + ch_health.stderr_lines) + (ch_smoke.stdout_lines | default([]) if inventory_hostname == ansible_play_hosts[0] else []) }}"
+    - name: Fail if a health check failed
+      ansible.builtin.assert:
+        that: ch_health.rc == 0
+        fail_msg: "{{ ch_health.stderr }}"

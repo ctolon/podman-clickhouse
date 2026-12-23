@@ -1,0 +1,7 @@
+[Unit]
+Description=ClickHouse node health check
+
+[Service]
+Type=oneshot
+ExecStart=@ROOT@/scripts/healthcheck.sh
+TimeoutStartSec=2min

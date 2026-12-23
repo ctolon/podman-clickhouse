@@ -1,0 +1,15 @@
+<clickhouse>
+    <quotas>
+        <!-- Hourly ceiling against runaway clients; adjust as needed (0 = unlimited) -->
+        <app>
+            <interval>
+                <duration>3600</duration>
+                <queries>200000</queries>
+                <errors>20000</errors>
+                <result_rows>0</result_rows>
+                <read_rows>0</read_rows>
+                <execution_time>0</execution_time>
+            </interval>
+        </app>
+    </quotas>
+</clickhouse>

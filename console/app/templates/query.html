@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% macro list(items) %}<table data-tools><thead><tr><th scope="col">Name</th><th scope="col" class="num">Value</th></tr></thead><tbody>{% for k, v in items %}<tr><td>{{ k }}</td><td class="num"{% if v is number %} data-v="{{ v }}"{% endif %}>{{ '{:,}'.format(v) if v is number else v }}</td></tr>{% endfor %}</tbody></table>{% endmacro %}
+{% block main %}
+<h1>Query <small>{{ id }}</small></h1>
+{% if r.exception %}<p class="alert bad">{{ r.exception }}</p>{% endif %}
+<pre data-copy>{{ r.query }}</pre>
+<section class="panel"><h2>Facts</h2>
+<dl class="facts">
+{% for k, v in (('Finished', r.event_time), ('Result', r.type), ('Host', r.hostname), ('User', r.user), ('Address', r.address), ('Client', r.client_name or r.http_user_agent), ('Duration', ms(r.query_duration_ms)), ('Highest memory', size(r.memory_usage)), ('Threads at the same time', r.peak_threads_usage),
+('Rows read', count(r.read_rows)), ('Data read', size(r.read_bytes)), ('Partitions read', r.partitions), ('Rows written', count(r.written_rows)), ('Rows returned', count(r.result_rows)), ('Database', r.current_database), ('Tables', r.tables|join(', ')), ('Comment', r.log_comment)) %}
+{% if v %}<div><dt>{{ k }}</dt><dd>{{ v }}</dd></div>{% endif %}
+{% endfor %}
+</dl>
+<p><a href="{{ link('/pattern', hash=r.hash, hours=24) }}">All runs of this pattern in the last day</a></p>
+</section>
+<section class="panel"><h2>Settings <small>{{ r.settings|length }}</small></h2>{% if r.settings %}<div class="scroll">{{ list(r.settings) }}</div>{% else %}<p class="empty">Only defaults.</p>{% endif %}</section>
+<section class="panel"><h2>Counters <small>{{ r.events|length }}</small></h2><div class="scroll">{{ list(r.events) }}</div></section>
+{% endblock %}

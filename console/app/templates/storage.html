@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block main %}
+<h1>Storage{% if database %} <small>{{ database }}</small>{% endif %}</h1>
+{{ m.tabs((('tables', 'Tables'), ('unused', 'Not used'), ('detached', 'Detached parts')), view, "/storage", more=dict(database=database, system=1 if everything else '')) }}
+{{ m.panel(panels[2]) }}
+{% if view != 'detached' %}<p class="lead">{% if database %}<a href="{{ link('/storage', view=view) }}">Show all databases</a>{% elif everything %}<a href="{{ link('/storage', view=view) }}">Hide system tables</a>{% else %}<a href="{{ link('/storage', view=view, system=1) }}">Show system tables too</a>{% endif %}</p>{% endif %}
+{{ m.panel(panels[0]) }}
+{{ m.panel(panels[1]) }}
+{% endblock %}

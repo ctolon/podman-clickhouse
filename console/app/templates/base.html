@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<title>{{ title }} - {{ title_app }}</title>
+<link rel="icon" href="/static/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/theme.js"></script>
+<script src="/static/app.js" defer></script>
+</head>
+<body{% if not session %} class="plain"{% endif %}>
+<a class="skip" href="#main">Skip to content</a>
+{% if session %}
+<header class="side">
+<a class="brand" href="/">{{ title_app }}</a>
+<nav aria-label="Main">
+{% for group, items in menu %}
+<h2>{{ group }}</h2>
+<ul>
+{% for url, name in items %}
+<li><a href="{{ url }}"{% if path == url or (crumbs and crumbs[0][1].split('?')[0] == url) %} aria-current="{{ 'page' if path == url else 'true' }}"{% endif %}>{{ name }}</a></li>
+{% endfor %}
+</ul>
+{% endfor %}
+</nav>
+<form class="who" method="post" action="/logout">
+<input type="hidden" name="csrf" value="{{ session.csrf }}">
+<span>{{ session.user }}<small>ClickHouse {{ session.version }}</small></span>
+<div class="row"><button class="quiet small">Log out</button><button type="button" class="quiet small js" id="theme">Theme: auto</button></div>
+</form>
+</header>
+{% endif %}
+<main id="main" tabindex="-1">
+{% if session %}
+<div class="bar">
+<form class="find" method="get" action="/search" role="search"><label class="hide" for="find">Search pages, tables, users</label>
+<input id="find" type="search" name="q" placeholder="Search pages, tables, users" autocomplete="off" data-suggest="search"><kbd class="js">Ctrl K</kbd><input type="hidden" name="go" value="1"></form>
+{% if asof %}<div class="fresh" data-refresh="{{ refresh }}"><span id="asof">Data from {{ asof }}</span> <a class="button quiet small" href="{{ request.url.path }}{% if request.url.query %}?{{ request.url.query }}{% endif %}">Refresh</a>
+{% if refresh %}<label class="js">Auto <select id="auto"><option value="0">Off</option>{% for s, t in ((30, '30 s'), (60, '1 min'), (300, '5 min')) if s >= refresh %}<option value="{{ s }}">{{ t }}</option>{% endfor %}</select></label>{% endif %}
+<span id="auto-state" role="status"></span></div>{% endif %}
+</div>
+{% if crumbs %}<nav class="crumbs" aria-label="Breadcrumb"><ol>{% for name, url in crumbs %}<li><a href="{{ url }}">{{ name }}</a></li>{% endfor %}<li aria-current="page">{{ title }}</li></ol></nav>{% endif %}
+{% endif %}
+<div id="live">
+{% block main %}{% endblock %}
+</div>
+{% block after %}{% endblock %}
+</main>
+</body>
+</html>

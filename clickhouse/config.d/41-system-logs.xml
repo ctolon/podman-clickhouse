@@ -1,0 +1,84 @@
+<clickhouse>
+    <!-- Kept: daily partitions + TTL that drops whole parts (cheap) -->
+    <query_log replace="1">
+        <database>system</database>
+        <table>query_log</table>
+        <partition_by>event_date</partition_by>
+        <ttl>event_date + INTERVAL 14 DAY DELETE</ttl>
+        <settings>ttl_only_drop_parts = 1</settings>
+        <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+    </query_log>
+    <query_views_log replace="1">
+        <database>system</database>
+        <table>query_views_log</table>
+        <partition_by>event_date</partition_by>
+        <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+        <settings>ttl_only_drop_parts = 1</settings>
+        <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+    </query_views_log>
+    <part_log replace="1">
+        <database>system</database>
+        <table>part_log</table>
+        <partition_by>event_date</partition_by>
+        <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+        <settings>ttl_only_drop_parts = 1</settings>
+        <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+    </part_log>
+    <metric_log replace="1">
+        <database>system</database>
+        <table>metric_log</table>
+        <partition_by>event_date</partition_by>
+        <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+        <settings>ttl_only_drop_parts = 1</settings>
+        <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+        <collect_interval_milliseconds>10000</collect_interval_milliseconds>
+    </metric_log>
+    <error_log replace="1">
+        <database>system</database>
+        <table>error_log</table>
+        <partition_by>event_date</partition_by>
+        <ttl>event_date + INTERVAL 14 DAY DELETE</ttl>
+        <settings>ttl_only_drop_parts = 1</settings>
+        <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+        <collect_interval_milliseconds>10000</collect_interval_milliseconds>
+    </error_log>
+    <asynchronous_insert_log replace="1">
+        <database>system</database>
+        <table>asynchronous_insert_log</table>
+        <partition_by>event_date</partition_by>
+        <ttl>event_date + INTERVAL 3 DAY DELETE</ttl>
+        <settings>ttl_only_drop_parts = 1</settings>
+        <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+    </asynchronous_insert_log>
+    <backup_log replace="1">
+        <database>system</database>
+        <table>backup_log</table>
+        <partition_by>event_date</partition_by>
+        <ttl>event_date + INTERVAL 90 DAY DELETE</ttl>
+        <settings>ttl_only_drop_parts = 1</settings>
+        <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+    </backup_log>
+    <blob_storage_log replace="1">
+        <database>system</database>
+        <table>blob_storage_log</table>
+        <partition_by>event_date</partition_by>
+        <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+        <settings>ttl_only_drop_parts = 1</settings>
+        <flush_interval_milliseconds>7500</flush_interval_milliseconds>
+    </blob_storage_log>
+    <!-- High volume or not needed for daily operations. Enable temporarily when profiling. -->
+    <trace_log remove="1"/>
+    <text_log remove="1"/>
+    <query_thread_log remove="1"/>
+    <processors_profile_log remove="1"/>
+    <asynchronous_metric_log remove="1"/>
+    <query_metric_log remove="1"/>
+    <opentelemetry_span_log remove="1"/>
+    <background_schedule_pool_log remove="1"/>
+    <instrumentation_trace_log remove="1"/>
+    <iceberg_metadata_log remove="1"/>
+    <delta_lake_metadata_log remove="1"/>
+    <s3queue_log remove="1"/>
+    <aggregated_zookeeper_log remove="1"/>
+    <zookeeper_connection_log remove="1"/>
+</clickhouse>

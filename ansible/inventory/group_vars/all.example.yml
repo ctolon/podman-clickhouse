@@ -1,0 +1,34 @@
+# cp inventory/group_vars/all.example.yml inventory/group_vars/all.yml
+
+# --- Networks allowed to connect
+ch_app_cidr: 10.0.1.0/24
+ch_admin_cidr: 10.0.2.0/24
+ch_monitoring_cidr: 10.0.3.0/24
+
+# --- Langfuse (docs/LANGFUSE.md). false: no database, no firewall rule, no user
+ch_langfuse_enabled: true
+ch_langfuse_cidr: 10.0.4.0/24      # Kubernetes: the network of the Kubernetes NODES
+
+# --- Backup storage: must already exist (S3 compatible, for example RustFS), with bucket and retention rule
+ch_s3_host: 10.0.0.20:9100
+ch_s3_scheme: http
+ch_s3_bucket: clickhouse-backups
+ch_backup_node_id: 3               # the one node that runs the nightly backup
+
+# --- Optional
+ch_alert_webhook_url: ""
+ch_data_root: /srv/clickhouse      # mount the data disk here BEFORE the first run
+ch_version: 26.8.73.10
+
+# Sizing is calculated from each machine's RAM, CPUs and disk. Override only if needed, also per host:
+# ch_server_mem_mb: 8704           # memory limit of the server container
+# ch_keeper_mem_mb: 2048
+# ch_cpus: 4
+# ch_disk_gb: 500
+# ch_insert_quorum: 2
+
+# Mirrors for restricted networks
+# ch_image_registry: docker.io
+# ch_pip_index_url: https://pypi.org/simple
+# ch_firewall: auto                # auto | ufw | firewalld | none
+# ch_extra_client_ports: [9005]    # more ports for applications and administrators (docs/POSTGRES_JDBC.md)

@@ -1,0 +1,5 @@
+- name: Render the configuration
+  ansible.builtin.include_tasks: render.yml
+
+- name: Deploy
+  ansible.builtin.include_tasks: deploy.yml

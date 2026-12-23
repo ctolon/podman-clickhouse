@@ -1,0 +1,6 @@
+{% extends "base.html" %}
+{% block main %}
+<h1>{{ title }}</h1>
+<p class="alert bad" role="alert">{{ message }}</p>
+<p>{% if back %}<a href="{{ back }}">Back</a>{% elif session %}Nothing was changed by this page. Use the back button of the browser to correct a form, or go to the <a href="/">overview</a>.{% else %}<a href="/login">Log in</a>{% endif %}</p>
+{% endblock %}

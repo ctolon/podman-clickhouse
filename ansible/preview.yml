@@ -1,0 +1,23 @@
+# Renders the configuration into ansible/preview/ without contacting any machine:
+#   ansible-playbook preview.yml -e ch_ram_mb=32000 -e ch_cpus=8 -e ch_disk_gb=1000
+- name: Preview the configuration
+  hosts: clickhouse:keeper
+  connection: local
+  gather_facts: false
+  vars:
+    ansible_python_interpreter: "{{ ansible_playbook_python }}"
+    ch_project_dir: "{{ playbook_dir }}/preview/{{ inventory_hostname }}"
+    ch_owner: "{{ lookup('pipe', 'id -un') }}"
+    ch_owner_group: "{{ lookup('pipe', 'id -gn') }}"
+  pre_tasks:
+    - name: Require a machine size
+      ansible.builtin.assert:
+        quiet: true
+        that: ch_ram_mb is defined and ch_cpus is defined and ch_disk_gb is defined
+        fail_msg: "Pass -e ch_ram_mb=... -e ch_cpus=... -e ch_disk_gb=..., or set them in the inventory"
+  roles: [common, sizing]
+  tasks:
+    - name: Render
+      ansible.builtin.include_role:
+        name: cluster
+        tasks_from: render.yml

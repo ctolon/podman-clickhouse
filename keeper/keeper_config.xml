@@ -1,0 +1,52 @@
+<clickhouse>
+    <logger>
+        <level>information</level>
+        <log>/var/log/clickhouse-keeper/clickhouse-keeper.log</log>
+        <errorlog>/var/log/clickhouse-keeper/clickhouse-keeper.err.log</errorlog>
+        <size>50M</size>
+        <count>5</count>
+        <compress>true</compress>
+    </logger>
+    <listen_host from_env="NODE_IP"/>
+    <listen_host>127.0.0.1</listen_host>
+    <max_connections>1024</max_connections>
+    <send_crash_reports><enabled>false</enabled></send_crash_reports>
+
+    <keeper_server>
+        <tcp_port>9181</tcp_port>
+        <server_id from_env="NODE_ID"/>
+        <log_storage_path>/var/lib/clickhouse-keeper/coordination/log</log_storage_path>
+        <snapshot_storage_path>/var/lib/clickhouse-keeper/coordination/snapshots</snapshot_storage_path>
+        <!-- Container limit is 2 GiB. RSS can briefly reach ~1 GiB at startup; a lower limit makes Keeper refuse writes -->
+        <max_memory_usage_soft_limit>1610612736</max_memory_usage_soft_limit>
+        <four_letter_word_white_list>ruok,mntr,srvr,stat,isro,lgif</four_letter_word_white_list>
+        <coordination_settings>
+            <operation_timeout_ms>10000</operation_timeout_ms>
+            <session_timeout_ms>30000</session_timeout_ms>
+            <raft_logs_level>information</raft_logs_level>
+            <force_sync>true</force_sync>
+            <snapshot_distance>100000</snapshot_distance>
+            <reserved_log_items>100000</reserved_log_items>
+            <snapshots_to_keep>3</snapshots_to_keep>
+            <!-- The default of 1 GiB is too much for this VM -->
+            <latest_logs_cache_size_threshold>268435456</latest_logs_cache_size_threshold>
+        </coordination_settings>
+        <http_control>
+            <port>9182</port>
+            <readiness><endpoint>/ready</endpoint></readiness>
+        </http_control>
+        <raft_configuration>
+            <server><id>1</id><hostname from_env="NODE1_IP"/><port>9234</port></server>
+            <server><id>2</id><hostname from_env="NODE2_IP"/><port>9234</port></server>
+            <server><id>3</id><hostname from_env="NODE3_IP"/><port>9234</port></server>
+        </raft_configuration>
+    </keeper_server>
+
+    <prometheus>
+        <endpoint>/metrics</endpoint>
+        <port>9364</port>
+        <metrics>true</metrics>
+        <events>true</events>
+        <asynchronous_metrics>true</asynchronous_metrics>
+    </prometheus>
+</clickhouse>

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block main %}
+<form class="login" method="post" action="/login">
+<h1>{{ title_app }}</h1>
+<p>Log in with your ClickHouse user. You see and change only what this user may.</p>
+{% if error %}<p class="alert bad" role="alert">{{ error }}</p>{% endif %}
+<input type="hidden" name="token" value="{{ token }}">
+<label>User name <input name="user" value="{{ user }}" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="200"{% if not user %} autofocus{% endif %}></label>
+<label>Password <input name="password" type="password" autocomplete="current-password" required{% if user %} autofocus{% endif %}></label>
+<button>Log in</button>
+</form>
+{% endblock %}

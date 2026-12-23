@@ -1,0 +1,39 @@
+# Prometheus rules. Targets: <node>:9363 (job=clickhouse), <node>:9364 (job=clickhouse-keeper)
+groups:
+  - name: clickhouse
+    rules:
+      - alert: ClickHouseDown
+        expr: up{job=~"clickhouse|clickhouse-keeper"} == 0
+        for: 2m
+        labels: { severity: critical }
+        annotations: { summary: "{{ $labels.job }} {{ $labels.instance }} is unreachable" }
+      - alert: ClickHouseReadonlyReplica
+        expr: ClickHouseMetrics_ReadonlyReplica > 0
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: "{{ $labels.instance }} has read-only replicas (Keeper connection?)" }
+      - alert: ClickHouseReplicationLag
+        expr: ClickHouseAsyncMetrics_ReplicasMaxAbsoluteDelay > 300
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "{{ $labels.instance }} is {{ $value }}s behind" }
+      - alert: ClickHouseTooManyParts
+        expr: ClickHouseAsyncMetrics_MaxPartCountForPartition > 1000
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "{{ $labels.instance }} has {{ $value }} parts in a partition: INSERTs are too small" }
+      - alert: ClickHouseMemoryHigh
+        expr: ClickHouseMetrics_MemoryTracking / ClickHouseAsyncMetrics_CGroupMemoryTotal > 0.74
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "{{ $labels.instance }} is above 90% of its server memory limit" }
+      - alert: ClickHouseDiskLow
+        expr: ClickHouseAsyncMetrics_DiskAvailable{disk="default"} / ClickHouseAsyncMetrics_DiskTotal{disk="default"} < 0.25
+        for: 10m
+        labels: { severity: warning }
+        annotations: { summary: "{{ $labels.instance }} has less than 25% free disk" }
+      - alert: ClickHouseDiskCritical
+        expr: ClickHouseAsyncMetrics_DiskAvailable{disk="default"} / ClickHouseAsyncMetrics_DiskTotal{disk="default"} < 0.15
+        for: 5m
+        labels: { severity: critical }
+        annotations: { summary: "{{ $labels.instance }} has less than 15% free disk" }

@@ -1,0 +1,28 @@
+<clickhouse>
+    <interserver_http_credentials>
+        <user>interserver</user>
+        <password from_env="INTERSERVER_PASSWORD"/>
+        <allow_empty>false</allow_empty>
+    </interserver_http_credentials>
+
+    <allow_plaintext_password>0</allow_plaintext_password>
+    <allow_no_password>0</allow_no_password>
+    <allow_implicit_no_password>0</allow_implicit_no_password>
+    <default_password_type>sha256_password</default_password_type>
+
+    <!-- Users, roles and grants created through SQL are replicated to all 3 nodes via Keeper -->
+    <user_directories replace="1">
+        <users_xml><path>users.xml</path></users_xml>
+        <replicated><zookeeper_path>/clickhouse/access/</zookeeper_path></replicated>
+    </user_directories>
+
+    <!-- url()/s3() may only reach the backup storage (SSRF and exfiltration risk) -->
+    <remote_url_allow_hosts replace="1">
+        <host from_env="S3_HOST"/>
+    </remote_url_allow_hosts>
+
+    <!-- Enabled in the stock image: do not send crash reports outside -->
+    <send_crash_reports replace="1"><enabled>false</enabled></send_crash_reports>
+    <!-- Remove the default CORS "*" headers -->
+    <http_options_response remove="1"/>
+</clickhouse>

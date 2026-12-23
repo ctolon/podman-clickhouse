@@ -1,0 +1,43 @@
+# Backup storage. Run it on a machine SEPARATE from the ClickHouse VMs.
+name: rustfs
+x-podman:
+  in_pod: false
+services:
+  rustfs:
+    image: docker.io/rustfs/rustfs:1.1.0
+    container_name: rustfs
+    user: "10001:10001"
+    network_mode: host
+    restart: always
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: 0.0.0.0:9100
+      RUSTFS_CONSOLE_ENABLE: "false"
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:?}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?}
+      RUSTFS_OBS_LOGGER_LEVEL: warn
+      RUSTFS_OBS_LOG_DIRECTORY: /logs
+      RUSTFS_OBS_LOG_ROTATION_TIME: daily
+      RUSTFS_OBS_LOG_KEEP_FILES: "14"
+      RUSTFS_OBS_LOG_MAX_TOTAL_SIZE_BYTES: "1073741824"
+    volumes:
+      - ${RUSTFS_ROOT:?}/data:/data
+      - ${RUSTFS_ROOT:?}/logs:/logs
+    tmpfs: ["/tmp:rw,nosuid,nodev,size=256m,mode=1777"]
+    mem_limit: 4g
+    pids_limit: 4096
+    ulimits:
+      nofile: { soft: 65536, hard: 65536 }
+    stop_grace_period: 1m
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS -m 5 http://127.0.0.1:9100/health/ready >/dev/null || exit 1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    logging:
+      driver: k8s-file
+      options: { max-size: 20m }

@@ -1,0 +1,47 @@
+# Runs the PostgreSQL and ClickHouse migrations once, before the new version starts (see deploy-k8s.sh).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: langfuse-migrate
+  labels: { stage: migrate }
+spec:
+  backoffLimit: 2
+  activeDeadlineSeconds: 1800
+  template:
+    metadata:
+      labels: { app: langfuse-migrate }
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      # Service links would inject variables such as REDIS_PORT=tcp://...
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: migrate
+          image: docker.io/langfuse/langfuse
+          # The image entrypoint migrates and then runs this command instead of the web server
+          args: ["true"]
+          envFrom:
+            - configMapRef: { name: langfuse-config }
+            - secretRef: { name: langfuse-secrets }
+          env:
+            - { name: LANGFUSE_AUTO_POSTGRES_MIGRATION_DISABLED, value: "false" }
+            - { name: LANGFUSE_AUTO_CLICKHOUSE_MIGRATION_DISABLED, value: "false" }
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef: { name: langfuse-pg-app, key: uri }
+          resources:
+            requests: { cpu: 250m, memory: 512Mi }
+            limits: { memory: 2Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 1Gi }

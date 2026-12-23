@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block main %}
+<h1>Metrics</h1>
+<form class="filter" method="get" action="/metrics">{{ m.period(p, periods) }}<button>Show</button></form>
+{% for e in problems %}<p class="alert warn">{{ e }}</p>{% endfor %}
+<div class="charts">{% for g in charts %}{{ m.chart(g) }}{% endfor %}</div>
+{% for p in panels %}{{ m.panel(p) }}{% endfor %}
+<p class="note">The charts come from system.metric_log, which keeps 7 days. For longer history and alerts use Prometheus.</p>
+{% endblock %}

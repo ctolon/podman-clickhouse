@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block main %}
+<h1>{{ a.title }}</h1>
+{% if error %}<p class="alert bad" role="alert">{{ error }}</p>{% endif %}
+{% if a.warning %}<p class="alert warn">{{ a.warning }}</p>{% endif %}
+<section class="panel"><h2>This will run as {{ session.user }}</h2>
+<ol class="statements">
+{% for (node, sql), shown in statements %}<li><span class="where">{{ 'Only on ' + node if node else 'On any reachable node' }}</span><pre>{{ shown }}</pre></li>{% endfor %}
+</ol>
+</section>
+<form class="confirm" method="post" action="/confirm/{{ key }}">
+{{ m.csrf() }}
+{% if a.word %}<label>Type <strong>{{ a.word }}</strong> to confirm <input name="word" required autocomplete="off" autocapitalize="none" spellcheck="false" autofocus></label>{% endif %}
+<div class="row"><button{% if a.word %} class="danger"{% endif %} data-once>Execute</button><a class="button quiet" href="{{ a.back }}">Cancel</a></div>
+</form>
+{% endblock %}

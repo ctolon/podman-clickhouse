@@ -1,0 +1,31 @@
+# On each load balancer machine, as a normal user: podman compose up -d
+name: clickhouse-lb
+
+x-podman:
+  in_pod: false
+
+services:
+  haproxy:
+    image: docker.io/library/haproxy:3.2.29-alpine
+    container_name: clickhouse-lb
+    network_mode: host                    # ClickHouse and the logs see real addresses
+    restart: always
+    read_only: true
+    tmpfs: ["/run/haproxy:rw,nosuid,nodev,noexec,size=1m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ulimits:
+      nofile: { soft: 16384, hard: 16384 }
+    mem_limit: 512m
+    pids_limit: 128
+    stop_grace_period: 60s                # running queries may finish
+    volumes:
+      - ./haproxy:/usr/local/etc/haproxy:ro,z      # the directory, so that a reload sees a replaced file
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8405/metrics"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: k8s-file
+      options: { max-size: 100m }

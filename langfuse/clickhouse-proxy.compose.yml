@@ -1,0 +1,22 @@
+# Add this service to the Langfuse stack (on the Langfuse host, not on the ClickHouse VMs):
+#   docker compose -f docker-compose.yml -f clickhouse-proxy.compose.yml up -d
+# Keep haproxy.cfg next to this file. See docs/LANGFUSE.md.
+services:
+  clickhouse-proxy:
+    image: docker.io/library/haproxy:3.2-alpine
+    restart: always
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    environment:
+      NODE1_IP: ${NODE1_IP:?}
+      NODE2_IP: ${NODE2_IP:?}
+      NODE3_IP: ${NODE3_IP:?}
+    volumes:
+      - ./haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    mem_limit: 256m
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8123/ping || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3

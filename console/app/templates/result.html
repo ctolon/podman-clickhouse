@@ -1,0 +1,7 @@
+{% if result.columns %}
+<div class="scroll" tabindex="0" role="region" aria-label="Result"><table data-tools class="result">
+<thead><tr>{% for c in result.columns %}<th scope="col"{% if result.rows and result.rows[0][loop.index0] is number %} class="num"{% endif %}>{{ c }}</th>{% endfor %}</tr></thead>
+<tbody>{% for row in result.rows %}<tr>{% for v in row %}<td{% if v is none %} class="null"{% elif v is number %} class="num" data-v="{{ v }}"{% endif %}>{{ cell(v) }}</td>{% endfor %}</tr>{% endfor %}</tbody>
+</table></div>
+{% elif result.text %}<pre data-copy>{{ result.text }}</pre>
+{% else %}<p class="empty">Done, no rows returned.</p>{% endif %}

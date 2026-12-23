@@ -1,0 +1,70 @@
+# Also used by preview.yml, therefore no podman or systemd here
+- name: Create the project directories
+  ansible.builtin.file:
+    path: "{{ ch_project_dir }}/{{ item }}"
+    state: directory
+    owner: "{{ ch_owner }}"
+    group: "{{ ch_owner_group }}"
+    mode: "0755"
+  loop: ["", clickhouse, clickhouse/config.d, clickhouse/users.d, keeper, scripts]
+
+# mode 0644: container UID 101 is a subuid and reads them as "other". They contain no secrets
+- name: Write the configuration files
+  ansible.builtin.copy:
+    dest: "{{ ch_project_dir }}/{{ item.key }}"
+    content: "{{ item.value }}"
+    owner: "{{ ch_owner }}"
+    group: "{{ ch_owner_group }}"
+    mode: "0644"
+  loop: "{{ ch_node.files | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: Find leftover configuration files
+  ansible.builtin.find:
+    paths: ["{{ ch_project_dir }}/clickhouse", "{{ ch_project_dir }}/keeper"]
+    patterns: "*.xml"
+    recurse: true
+  register: ch_present
+
+- name: Remove configuration files that are no longer in the repository
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ ch_present.files | map(attribute='path') | difference(ch_node.files.keys() | map('regex_replace', '^', ch_project_dir ~ '/')) }}"
+
+- name: Write node.env
+  ansible.builtin.copy:
+    dest: "{{ ch_project_dir }}/node.env"
+    content: |
+      # Managed by Ansible
+      {% for k, v in ch_node.env.items() %}
+      {{ k }}={{ v }}
+      {% endfor %}
+    owner: "{{ ch_owner }}"
+    group: "{{ ch_owner_group }}"
+    mode: "0640"
+
+- name: Write cluster.env
+  ansible.builtin.copy:
+    dest: "{{ ch_project_dir }}/cluster.env"
+    owner: "{{ ch_owner }}"
+    group: "{{ ch_owner_group }}"
+    mode: "0640"
+    content: |
+      # Managed by Ansible
+      {% for h in ch_all_hosts %}
+      NODE{{ hostvars[h].node_id }}_IP={{ hostvars[h].node_ip | default(hostvars[h].ansible_host) }}
+      {% endfor %}
+      APP_CIDR={{ ch_app_cidr }}
+      ADMIN_CIDR={{ ch_admin_cidr }}
+      MONITORING_CIDR={{ ch_monitoring_cidr }}
+      LANGFUSE_ENABLED={{ ch_langfuse_enabled | bool | lower }}
+      LANGFUSE_CIDR={{ ch_langfuse_cidr if ch_langfuse_enabled | bool else '127.0.0.1' }}
+      DATA_ROOT={{ ch_data_root }}
+      S3_HOST={{ ch_s3_host }}
+      S3_SCHEME={{ ch_s3_scheme }}
+      S3_BUCKET={{ ch_s3_bucket }}
+      BACKUP_NODE_ID={{ ch_backup_node_id }}
+      ALERT_WEBHOOK_URL={{ ch_alert_webhook_url }}
+      CLICKHOUSE_VERSION={{ ch_version }}

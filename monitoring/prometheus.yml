@@ -1,0 +1,22 @@
+# Part of prometheus.yml. The machine must be in MONITORING_CIDR
+global:
+  scrape_interval: 30s
+  scrape_timeout: 10s
+  evaluation_interval: 30s
+
+rule_files:
+  - alerts.yml
+
+scrape_configs:
+  - job_name: clickhouse
+    static_configs:
+      - targets: ["10.0.0.11:9363", "10.0.0.12:9363", "10.0.0.13:9363"]
+    metric_relabel_configs:
+      # About 3500 series per node. Histograms and per-core values are rarely needed
+      - source_labels: [__name__]
+        regex: ClickHouseAsyncMetrics_(OS.*CPU[0-9]+|CPUFrequencyMHz_[0-9]+|jemalloc_.*|BlockReadBytes_.*|BlockWriteBytes_.*)
+        action: drop
+
+  - job_name: clickhouse-keeper
+    static_configs:
+      - targets: ["10.0.0.11:9364", "10.0.0.12:9364", "10.0.0.13:9364"]

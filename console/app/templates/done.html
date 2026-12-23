@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block main %}
+<h1>{{ a.title }}</h1>
+<p class="lead">{{ m.state('bad' if failed else 'ok', 'Not everything was executed' if failed else 'Executed') }}</p>
+{% if reveal %}
+<section class="panel secret"><h2>Generated password</h2><p>Copy it now. It is not stored and cannot be shown again.</p><pre data-copy>{{ reveal }}</pre></section>
+{% endif %}
+<section class="panel"><h2>Statements</h2>
+<ol class="statements">
+{% for d in done %}<li>{{ m.state('ok' if d.state == 'ok' else 'warn' if d.state == 'skipped' else 'bad', {'ok': 'done', 'failed': 'failed', 'skipped': 'not executed', 'unknown': 'no answer, may have been executed'}[d.state]) }}{% if d.node %} <span class="where">on {{ d.node }}</span>{% endif %}
+<pre data-copy>{{ d.sql }}</pre>
+{% if d.state in ('failed', 'unknown') %}<p class="alert bad">{{ d.text }}</p>
+{% elif d.result and (d.result.rows or d.result.text) %}{% set result = d.result %}{% include "result.html" %}
+{% elif d.text %}<p class="note">{{ d.text }}</p>{% endif %}</li>{% endfor %}
+</ol></section>
+<p><a class="button" href="{{ a.back }}">Continue</a></p>
+{% endblock %}

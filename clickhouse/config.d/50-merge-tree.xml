@@ -1,0 +1,21 @@
+<clickhouse>
+    <merge_tree>
+        <!-- Free slots out of 28: with more than 4 merges running, only smaller merges start and mutations wait -->
+        <number_of_free_entries_in_pool_to_lower_max_size_of_merge>24</number_of_free_entries_in_pool_to_lower_max_size_of_merge>
+        <number_of_free_entries_in_pool_to_execute_mutation>24</number_of_free_entries_in_pool_to_execute_mutation>
+        <number_of_free_entries_in_pool_to_execute_optimize_entire_partition>26</number_of_free_entries_in_pool_to_execute_optimize_entire_partition>
+        <!-- Merges need temporary extra space: cap at 80 GiB on a 500 GB disk -->
+        <max_bytes_to_merge_at_max_space_in_pool>85899345920</max_bytes_to_merge_at_max_space_in_pool>
+        <!-- Reject INSERTs before the disk is full -->
+        <min_free_disk_ratio_to_perform_insert>0.05</min_free_disk_ratio_to_perform_insert>
+        <ttl_only_drop_parts>1</ttl_only_drop_parts>
+    </merge_tree>
+
+    <storage_configuration>
+        <disks>
+            <default><keep_free_space_bytes>53687091200</keep_free_space_bytes></default>
+        </disks>
+    </storage_configuration>
+    <!-- Total cap for sort/group by spilled to disk: 60 GiB -->
+    <max_temporary_data_on_disk_size>64424509440</max_temporary_data_on_disk_size>
+</clickhouse>

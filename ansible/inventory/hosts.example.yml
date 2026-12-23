@@ -1,0 +1,18 @@
+# cp inventory/hosts.example.yml inventory/hosts.yml
+# node_id must be unique and must NEVER change for a machine: it is the replica name and the Keeper server id.
+# node_ip is the private address the nodes use among themselves (default: ansible_host).
+all:
+  vars:
+    ansible_user: ubuntu
+  children:
+    # Any number of replicas. For several shards add shard: 1, shard: 2 ... to the hosts (same count in every shard)
+    clickhouse:
+      hosts:
+        ch1: { ansible_host: 10.0.0.11, node_id: 1 }
+        ch2: { ansible_host: 10.0.0.12, node_id: 2 }
+        ch3: { ansible_host: 10.0.0.13, node_id: 3 }
+    keeper:                # an ODD number: 1, 3 or 5. Same machines as above, or small separate ones
+      hosts:
+        ch1:
+        ch2:
+        ch3:

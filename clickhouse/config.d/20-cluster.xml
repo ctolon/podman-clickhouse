@@ -1,0 +1,59 @@
+<clickhouse>
+    <macros>
+        <cluster>ch_cluster</cluster>
+        <shard>01</shard>
+        <replica from_env="REPLICA_NAME"/>
+    </macros>
+    <!-- Lets you write ReplicatedMergeTree without arguments; {uuid} avoids path clashes on DROP/CREATE and restore -->
+    <default_replica_path>/clickhouse/tables/{uuid}/{shard}</default_replica_path>
+    <default_replica_name>{replica}</default_replica_name>
+
+    <remote_servers replace="1">
+        <ch_cluster>
+            <secret from_env="CLUSTER_SECRET"/>
+            <shard>
+                <internal_replication>true</internal_replication>
+                <replica><host from_env="NODE1_IP"/><port>9000</port></replica>
+                <replica><host from_env="NODE2_IP"/><port>9000</port></replica>
+                <replica><host from_env="NODE3_IP"/><port>9000</port></replica>
+            </shard>
+        </ch_cluster>
+        <!-- Same nodes under the name Langfuse uses: its migrations run ON CLUSTER default -->
+        <default>
+            <secret from_env="CLUSTER_SECRET"/>
+            <shard>
+                <internal_replication>true</internal_replication>
+                <replica><host from_env="NODE1_IP"/><port>9000</port></replica>
+                <replica><host from_env="NODE2_IP"/><port>9000</port></replica>
+                <replica><host from_env="NODE3_IP"/><port>9000</port></replica>
+            </shard>
+        </default>
+    </remote_servers>
+
+    <!-- "Zone" means machine here. Only used to find the nearest Keeper -->
+    <placement>
+        <availability_zone from_env="NODE_IP"/>
+    </placement>
+
+    <zookeeper>
+        <node><host from_env="NODE1_IP"/><port>9181</port><availability_zone from_env="NODE1_IP"/></node>
+        <node><host from_env="NODE2_IP"/><port>9181</port><availability_zone from_env="NODE2_IP"/></node>
+        <node><host from_env="NODE3_IP"/><port>9181</port><availability_zone from_env="NODE3_IP"/></node>
+        <!-- Every server prefers the Keeper on its own machine (see <placement>). With a random choice, one frozen machine
+             also blocks the servers that are connected to its Keeper, for up to session_timeout_ms -->
+        <prefer_local_availability_zone>true</prefer_local_availability_zone>
+        <!-- After a failure: return to the own Keeper after 1 to 3 minutes. The default is 3 to 6 hours -->
+        <fallback_session_lifetime><min>60</min><max>180</max></fallback_session_lifetime>
+        <session_timeout_ms>30000</session_timeout_ms>
+        <operation_timeout_ms>10000</operation_timeout_ms>
+        <!-- Only this identity can read or change the Keeper nodes -->
+        <identity from_env="KEEPER_IDENTITY"/>
+    </zookeeper>
+
+    <distributed_ddl>
+        <path>/clickhouse/task_queue/ddl</path>
+        <replicas_path>/clickhouse/task_queue/replicas</replicas_path>
+        <task_max_lifetime>604800</task_max_lifetime>
+        <max_tasks_in_queue>1000</max_tasks_in_queue>
+    </distributed_ddl>
+</clickhouse>

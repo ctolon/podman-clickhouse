@@ -1,0 +1,13 @@
+<clickhouse>
+    <named_collections>
+        <backup_s3>
+            <url from_env="S3_URL"/>
+            <access_key_id from_env="S3_ACCESS_KEY"/>
+            <secret_access_key from_env="S3_SECRET_KEY"/>
+        </backup_s3>
+    </named_collections>
+    <!-- Keep backups from starving live queries: 100 MiB/s, 2 threads -->
+    <max_backup_bandwidth_for_server>104857600</max_backup_bandwidth_for_server>
+    <backup_threads>2</backup_threads>
+    <restore_threads>4</restore_threads>
+</clickhouse>

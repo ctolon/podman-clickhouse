@@ -1,0 +1,71 @@
+# Ingestion queue. One persistent instance: after a node failure Kubernetes restarts it elsewhere, provided the
+# storage class is not node-local. Until then ingestion returns errors. For no gap at all, use Redis Sentinel.
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: langfuse-redis
+  labels: { app: langfuse-redis, stage: deps }
+spec:
+  serviceName: langfuse-redis
+  replicas: 1
+  selector:
+    matchLabels: { app: langfuse-redis }
+  template:
+    metadata:
+      labels: { app: langfuse-redis }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile: { type: RuntimeDefault }
+      containers:
+        - name: valkey
+          image: docker.io/valkey/valkey:8-alpine
+          command: [sh, -c]
+          args:
+            # noeviction is required: evicting a queue entry loses a trace
+            - >-
+              exec valkey-server --requirepass "$REDIS_AUTH" --appendonly yes --appendfsync everysec
+              --maxmemory 1500mb --maxmemory-policy noeviction --dir /data
+          env:
+            - name: REDIS_AUTH
+              valueFrom:
+                secretKeyRef: { name: langfuse-secrets, key: REDIS_AUTH }
+          ports:
+            - { name: redis, containerPort: 6379 }
+          livenessProbe:
+            tcpSocket: { port: redis }
+          readinessProbe:
+            exec:
+              command: [sh, -c, 'REDISCLI_AUTH="$REDIS_AUTH" valkey-cli ping | grep -q PONG']
+          resources:
+            requests: { cpu: 250m, memory: 2Gi }
+            limits: { memory: 2560Mi }      # above maxmemory: the AOF rewrite forks
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: data, mountPath: /data }
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: { storage: 10Gi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: langfuse-redis
+  labels: { stage: deps }
+spec:
+  clusterIP: None
+  selector: { app: langfuse-redis }
+  ports:
+    - { name: redis, port: 6379, targetPort: redis }

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block main %}
+<h1>Features</h1>
+<p class="lead">Features that change something are off by default. They are set in config.json and need a restart, nobody can switch them on here. ClickHouse rights still apply.</p>
+{% if settings.read_only %}<p class="alert warn">read_only is on. It wins over every feature that changes something.</p>{% endif %}
+<section class="panel"><h2>Features</h2><div class="scroll"><table>
+<thead><tr><th scope="col">Feature</th><th scope="col">State</th><th scope="col">Risk</th><th scope="col">Allows</th><th scope="col">Name in config.json</th></tr></thead>
+<tbody>{% for f in flags %}<tr><td>{{ f.title }}</td><td>{{ m.state('warn' if on(f.key) else '', 'on' if on(f.key) else 'blocked by read_only' if f.key in settings.flags else 'off') }}</td><td>{{ f.risk }}</td><td class="long">{{ f.allows }}</td><td class="code">features.{{ f.key }}</td></tr>{% endfor %}</tbody>
+</table></div></section>
+<section class="panel"><h2>Limits</h2><dl class="facts">
+{% for k, v in (('Nodes', settings.nodes|join(', ')), ('Cluster', settings.cluster), ('Log out after inactivity', '%d min' % settings.session_idle), ('Log out at the latest', '%d h' % settings.session_max),
+('Queries of pages', '%d at the same time, %d s, %d threads, %d MB' % (settings.concurrent_queries, settings.panel_max_seconds, settings.panel_max_threads, settings.panel_max_memory_mb)),
+('Read-only SQL', '%d s, %d threads, %d MB, %d rows' % (settings.sql_max_seconds, settings.sql_max_threads, settings.sql_max_memory_mb, settings.sql_max_rows)), ('CSV download', '%d rows' % settings.csv_max_rows)) %}
+<div><dt>{{ k }}</dt><dd>{{ v }}</dd></div>{% endfor %}</dl></section>
+<section class="panel"><h2>This console</h2><dl class="facts">{% for k, v in load %}<div><dt>{{ k }}</dt><dd>{{ v }}</dd></div>{% endfor %}</dl></section>
+{% endblock %}

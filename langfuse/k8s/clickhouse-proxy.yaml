@@ -1,0 +1,73 @@
+# Failover between the ClickHouse nodes. Every pod uses the same order, so all of them talk to the same node.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: clickhouse-proxy
+  labels: { app: clickhouse-proxy, stage: deps }
+spec:
+  replicas: 2
+  selector:
+    matchLabels: { app: clickhouse-proxy }
+  template:
+    metadata:
+      labels: { app: clickhouse-proxy }
+    spec:
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 99
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector:
+            matchLabels: { app: clickhouse-proxy }
+      containers:
+        - name: haproxy
+          image: docker.io/library/haproxy:3.2-alpine
+          envFrom:
+            - configMapRef: { name: clickhouse-nodes }
+          ports:
+            - { name: http, containerPort: 8123 }
+            - { name: native, containerPort: 9000 }
+          # Only the proxy itself: a ClickHouse outage must not restart it
+          livenessProbe:
+            tcpSocket: { port: http }
+          readinessProbe:
+            httpGet: { path: /ping, port: http }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 256Mi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: config, mountPath: /usr/local/etc/haproxy, readOnly: true }
+      volumes:
+        - name: config
+          configMap: { name: clickhouse-proxy }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: clickhouse-proxy
+  labels: { stage: deps }
+spec:
+  selector: { app: clickhouse-proxy }
+  ports:
+    - { name: http, port: 8123, targetPort: http }
+    - { name: native, port: 9000, targetPort: native }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: clickhouse-proxy
+  labels: { stage: deps }
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: clickhouse-proxy }

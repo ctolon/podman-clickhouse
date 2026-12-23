@@ -1,0 +1,199 @@
+- name: Read the service user's ID
+  ansible.builtin.getent:
+    database: passwd
+    key: "{{ ch_service_user }}"
+
+- name: Prepare the user environment
+  ansible.builtin.set_fact:
+    ch_uid: "{{ ansible_facts['getent_passwd'][ch_service_user][1] }}"
+    ch_env:
+      XDG_RUNTIME_DIR: "/run/user/{{ ansible_facts['getent_passwd'][ch_service_user][1] }}"
+      HOME: "{{ ansible_facts['getent_passwd'][ch_service_user][4] }}"
+      PATH: /usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
+
+- name: Copy the scripts
+  ansible.builtin.copy:
+    src: "{{ ch_repo }}/scripts/{{ item }}"
+    dest: "{{ ch_project_dir }}/scripts/{{ item }}"
+    owner: "{{ ch_owner }}"
+    group: "{{ ch_owner_group }}"
+    mode: "0755"
+  loop: [lib.sh, client.sh, init-db.sh, backup.sh, restore.sh, healthcheck.sh, smoke-test.sh, validate-config.py]
+
+# Decrypted automatically when the file was encrypted with ansible-vault
+- name: Copy the secrets
+  ansible.builtin.copy:
+    src: "{{ ch_secrets_file }}"
+    dest: "{{ ch_project_dir }}/secrets.env"
+    owner: "{{ ch_owner }}"
+    group: "{{ ch_owner_group }}"
+    mode: "0600"
+  no_log: true
+  diff: false
+
+# Containers never receive plaintext user passwords, only their hashes
+- name: Write .env
+  ansible.builtin.shell: |
+    set -eu; umask 077
+    {
+      echo "# Managed by Ansible"
+      grep -vE '^(#|ALERT_WEBHOOK_URL=|BACKUP_NODE_ID=|S3_SCHEME=|S3_BUCKET=)' cluster.env
+      grep -v '^#' node.env
+      echo NODE_IP={{ ch_node_ip | quote }}; echo REPLICA_NAME=replica-{{ node_id }}
+      echo {{ ('S3_URL=' ~ ch_s3_scheme ~ '://' ~ ch_s3_host ~ '/' ~ ch_s3_bucket ~ '/') | quote }}
+      grep -E '^([A-Z_]+_PASSWORD_SHA256|CLUSTER_SECRET|INTERSERVER_PASSWORD|KEEPER_IDENTITY|S3_ACCESS_KEY|S3_SECRET_KEY)=' secrets.env
+    } > .env.new
+    if cmp -s .env.new .env; then rm .env.new; else mv .env.new .env; echo changed; fi
+  args:
+    chdir: "{{ ch_project_dir }}"
+  become: true
+  become_user: "{{ ch_service_user }}"
+  register: ch_dotenv
+  changed_when: "'changed' in ch_dotenv.stdout"
+
+- name: Check the configuration before anything is restarted
+  ansible.builtin.command: "{{ ch_project_dir }}/scripts/validate-config.py"
+  become: true
+  become_user: "{{ ch_service_user }}"
+  register: ch_validation
+  changed_when: false
+  when: ch_has_server
+
+- name: Create the data directories, owned by container UID 101
+  ansible.builtin.shell: |
+    set -eu
+    for d in {{ ((['data', 'logs'] if ch_has_server else []) + (['keeper', 'keeper-logs'] if ch_has_keeper else [])) | join(' ') }}; do
+      p={{ ch_data_root | quote }}/$d
+      [ -d "$p" ] || mkdir -m 0750 "$p"
+      if [ "$(podman unshare stat -c %u:%g "$p")" != 101:101 ]; then podman unshare chown -R 101:101 "$p"; echo changed; fi
+    done
+  args:
+    chdir: "{{ ch_env.HOME }}"
+  environment: "{{ ch_env }}"
+  become: true
+  become_user: "{{ ch_service_user }}"
+  register: ch_dirs
+  changed_when: "'changed' in ch_dirs.stdout"
+
+- name: Create the systemd user directory
+  ansible.builtin.file:
+    path: "{{ ch_env.HOME }}/.config/systemd/user"
+    state: directory
+    mode: "0755"
+  become: true
+  become_user: "{{ ch_service_user }}"
+
+- name: Write the systemd units
+  ansible.builtin.copy:
+    dest: "{{ ch_env.HOME }}/.config/systemd/user/{{ item | basename }}"
+    content: "{{ lookup('file', item, rstrip=false) | replace('@ROOT@', ch_project_dir) }}"
+    mode: "0644"
+  loop: "{{ query('fileglob', ch_repo ~ '/systemd/*') }}"
+  loop_control:
+    label: "{{ item | basename }}"
+  become: true
+  become_user: "{{ ch_service_user }}"
+
+- name: Pull the images
+  ansible.builtin.shell: |
+    set -eu
+    for i in $(sed -n 's/^ *image: *//p' compose.yml | sed "s/[$]{CLICKHOUSE_VERSION:?}/{{ ch_version }}/" | sort -u); do
+      podman image exists "$i" || podman pull -q "$i"
+    done
+  args:
+    chdir: "{{ ch_project_dir }}"
+  environment: "{{ ch_env }}"
+  become: true
+  become_user: "{{ ch_service_user }}"
+  register: ch_pull
+  changed_when: false
+  retries: 3
+  delay: 15
+  until: ch_pull.rc == 0
+
+# The fingerprint is stored only after a successful restart, so an interrupted run is completed by the next one
+- name: Compare the configuration with the running one
+  ansible.builtin.shell: |
+    set -eu
+    new="$(find compose.yml .env clickhouse keeper -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)"
+    echo "$new"
+    limits="$(awk '/Max open files/{print $5}' "/proc/$(systemctl show -p MainPID --value user@{{ ch_uid }}.service)/limits")"
+    [ "$limits" -ge 262144 ] && echo manager-ok || echo manager-restart
+    [ "$new" = "$(cat .deployed 2>/dev/null)" ] && systemctl --user is-active -q clickhouse-cluster.service && echo same || echo different
+  args:
+    chdir: "{{ ch_project_dir }}"
+  environment: "{{ ch_env }}"
+  become: true
+  become_user: "{{ ch_service_user }}"
+  register: ch_state
+  changed_when: false
+
+- name: Restart this node
+  when: "'different' in ch_state.stdout_lines or 'manager-restart' in ch_state.stdout_lines or ch_force_restart | default(false) | bool"
+  block:
+    - name: Check whether this node is serving now
+      ansible.builtin.command: "{{ ch_probe }}"
+      register: ch_serving
+      failed_when: false
+      changed_when: false
+
+    # Never take a second node down. On a first installation no node is serving, so nothing is checked
+    - name: Wait until every other node is healthy
+      ansible.builtin.command: "{{ ch_probe }}"
+      vars: { ch_probe_host: "{{ item }}" }
+      delegate_to: "{{ item }}"
+      loop: "{{ ch_all_hosts | difference([inventory_hostname]) }}"
+      register: ch_others
+      until: ch_others.rc == 0
+      retries: 60
+      delay: 10
+      changed_when: false
+      when: ch_serving.rc == 0
+
+    # Limits only reach the user's services through a new user manager
+    - name: Restart the user manager
+      ansible.builtin.systemd_service:
+        name: "user@{{ ch_uid }}.service"
+        state: restarted
+      when: "'manager-restart' in ch_state.stdout_lines"
+
+    - name: Recreate the containers
+      ansible.builtin.systemd_service:
+        name: clickhouse-cluster.service
+        scope: user
+        daemon_reload: true
+        enabled: true
+        state: restarted
+      environment: "{{ ch_env }}"
+      become: true
+      become_user: "{{ ch_service_user }}"
+
+    - name: Remember what is running
+      ansible.builtin.copy:
+        dest: "{{ ch_project_dir }}/.deployed"
+        content: "{{ ch_state.stdout_lines[0] }}\n"
+        owner: "{{ ch_owner }}"
+        group: "{{ ch_owner_group }}"
+        mode: "0644"
+
+- name: Enable the health check timer
+  ansible.builtin.systemd_service:
+    name: clickhouse-monitor.timer
+    scope: user
+    daemon_reload: true
+    enabled: true
+    state: started
+  environment: "{{ ch_env }}"
+  become: true
+  become_user: "{{ ch_service_user }}"
+  when: ch_has_server
+
+- name: Enable the backup timer on the backup node only
+  ansible.builtin.systemd_service:
+    name: clickhouse-backup.timer
+    scope: user
+    enabled: "{{ node_id | int == ch_backup_node_id | int }}"
+    state: "{{ 'started' if node_id | int == ch_backup_node_id | int else 'stopped' }}"
+  environment: "{{ ch_env }}"
+  become: true
+  become_user: "{{ ch_service_user }}"

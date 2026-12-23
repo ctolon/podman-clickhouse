@@ -1,0 +1,77 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: langfuse-worker
+  labels: { app: langfuse-worker, stage: app }
+spec:
+  replicas: 2
+  strategy:
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels: { app: langfuse-worker }
+  template:
+    metadata:
+      labels: { app: langfuse-worker }
+    spec:
+      terminationGracePeriodSeconds: 300      # lets running jobs finish and buffers flush
+      automountServiceAccountToken: false
+      # Service links would inject variables such as REDIS_PORT=tcp://...
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app: langfuse-worker }
+      containers:
+        - name: worker
+          image: docker.io/langfuse/langfuse-worker
+          ports:
+            - { name: http, containerPort: 3030 }
+          envFrom:
+            - configMapRef: { name: langfuse-config }
+            - secretRef: { name: langfuse-secrets }
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef: { name: langfuse-pg-app, key: uri }
+          startupProbe:
+            httpGet: { path: /api/health, port: http }
+            periodSeconds: 5
+            failureThreshold: 36
+          livenessProbe:
+            # Also restarts a worker that is alive but no longer consumes the queue
+            httpGet: { path: "/api/health?failIfQueueConsumptionStuck=true", port: http }
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 5
+          readinessProbe:
+            httpGet: { path: /api/ready, port: http }
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests: { cpu: "1", memory: 2Gi }
+            limits: { memory: 4Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 1Gi }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: langfuse-worker
+  labels: { stage: app }
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: langfuse-worker }

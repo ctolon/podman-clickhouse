@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block main %}
+<h1>Query pattern</h1>
+{% if sql %}<pre data-copy>{{ sql }}</pre>{% else %}<p class="empty">No query with this pattern in the period.</p>{% endif %}
+{% for p in panels %}{{ m.panel(p) }}{% endfor %}
+{% endblock %}

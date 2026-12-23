@@ -1,0 +1,37 @@
+# The console is a project of its own: it is not part of the ClickHouse compose file, deploy.sh or Ansible.
+# Settings: config/config.json. Secrets: config/secret.json. See README: Install and Files and rights
+name: clickhouse-console
+
+x-podman:
+  in_pod: false
+
+services:
+  console:
+    image: localhost/clickhouse-console:2.0
+    build: .
+    container_name: clickhouse-console
+    environment:
+      CONFIG_FILE: /config/config.json
+      # Add SECRET_FILE: /config/secret.json to refuse the start when that file is missing
+    user: "10001:10001"
+    restart: always
+    ports:
+      # Only this machine. Use an SSH tunnel or a TLS reverse proxy for others (see README)
+      - "${CONSOLE_BIND:-127.0.0.1}:${CONSOLE_PORT:-8080}:8080"
+    read_only: true
+    tmpfs: ["/tmp:rw,nosuid,nodev,noexec,size=16m,mode=1777"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    pids_limit: 128
+    stop_grace_period: 15s
+    volumes: ["${CONSOLE_CONFIG:-./config}:/config:ro,Z"]
+    healthcheck:
+      test: ["CMD", "/venv/bin/python", "-m", "app.main", "health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: k8s-file
+      options: { max-size: 20m }

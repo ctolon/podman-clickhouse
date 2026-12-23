@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block main %}
+<h1>Server</h1>
+{{ m.tabs((('cluster', 'Cluster'), ('server', 'Server settings'), ('tables', 'MergeTree settings'), ('session', 'Your settings')), view, "/server") }}
+{% for p in panels %}{{ m.panel(p) }}{% endfor %}
+{% endblock %}

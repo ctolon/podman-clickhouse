@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% macro who() %}{{ m.csrf() }}<input type="hidden" name="kind" value="user"><input type="hidden" name="name" value="{{ u.name }}">{% endmacro %}
+{% block main %}
+<h1>{{ u.name }} <small>user</small></h1>
+<section class="panel"><h2>Login</h2>
+<dl class="facts">
+<div><dt>Defined by</dt><dd>{{ 'XML file, cannot be changed here' if u.storage == 'users_xml' else 'SQL' }}</dd></div>
+<div><dt>Passwords</dt><dd>{% for a in u.auth %}{{ a }}{% if u.until[loop.index0] %}, valid until {{ u.until[loop.index0] }}{% endif %}{% if not loop.last %}; {% endif %}{% endfor %}</dd></div>
+<div><dt>Allowed from</dt><dd>{{ u.hosts|join(', ') or 'nowhere' }}</dd></div>
+<div><dt>Active roles at login</dt><dd>{{ 'all granted roles' if u.default_roles_all else u.default_roles_list|join(', ') or 'none' }}</dd></div>
+</dl>
+<p class="links"><a href="{{ link('/queries', view='patterns', hours=24, user=u.name) }}">What this user runs</a> <a href="{{ link('/queries', view='failed', hours=24, user=u.name) }}">Failed queries</a></p></section>
+{% for p in panels %}{{ m.panel(p) }}{% endfor %}
+{% if editable %}
+<h2>Change this user</h2>
+<div class="forms">
+<form method="post" action="/users/grant-role">{{ who() }}<h3>Give a role</h3>
+{{ m.pick("Role", "role", "roles") }}<button>Review</button></form>
+<form method="post" action="/users/password" autocomplete="off">{{ who() }}<h3>New password</h3>
+<label>Password <input name="password" type="password" autocomplete="new-password" minlength="16"><small>Empty: a strong one is generated and shown once.</small></label>
+<label>Valid until <input name="until" type="date" value="{{ u.until[-1] if u.until else '' }}"><small>Empty: no end.</small></label>
+<fieldset><legend>Old password</legend>
+<label class="check"><input type="radio" name="mode" value="add" checked> Keep it until the application has switched</label>
+<label class="check"><input type="radio" name="mode" value="replace"> Replace it at once</label></fieldset>
+<button>Review</button></form>
+{% if u.auth|length > 1 %}
+<form method="post" action="/users/password-finish">{{ who() }}<h3>Finish the password change</h3>
+<p>{{ u.auth|length }} passwords are valid. Remove all but the newest.</p><button>Review</button></form>
+{% endif %}
+<form method="post" action="/users/hosts">{{ who() }}<h3>Allowed addresses</h3>
+<label>Addresses and networks <textarea name="hosts" rows="3" required>{{ u.host_ip|join('\n') }}</textarea></label><button>Review</button></form>
+</div>
+<div class="forms risk">
+<form method="post" action="/users/drop">{{ who() }}<h3>Drop the user</h3>
+<p>The person or application can no longer log in.</p><button class="danger">Review</button></form>
+</div>
+{% endif %}
+{% endblock %}

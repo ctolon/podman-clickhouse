@@ -1,0 +1,13 @@
+.env
+cluster.env
+secrets.env
+rustfs/.env
+ansible/inventory/hosts.yml
+ansible/inventory/group_vars/all.yml
+ansible/preview/
+build/
+__pycache__/
+loadtest/.state.json
+console/config/
+console/wheels/
+secret.json

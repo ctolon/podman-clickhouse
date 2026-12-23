@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block main %}
+<h1>Backups</h1>
+<p class="lead">{% if last %}The newest finished backup is <strong>{{ last.backup }}</strong>, from {{ last.time }}{% if last.base %}. It needs {{ last.base }}{% endif %}.{% elif not problems %}{{ m.state('warn', 'No finished backup in the log') }}{% endif %}</p>
+{% for p in panels %}{{ m.panel(p) }}{% endfor %}
+{% endblock %}
+{% block after %}
+{% if on('backups') %}
+<h2>Actions</h2>
+<div class="forms">
+<form method="post" action="/backups/start">{{ m.csrf() }}<h3>Start a full backup</h3>
+{{ m.pick("Database", "database", "databases", false, placeholder="empty: all databases") }}
+<button>Review</button></form>
+{% if choices %}
+<form method="post" action="/backups/restore">{{ m.csrf() }}<h3>Restore into a new database</h3>
+<label>Backup <select name="backup" required><option value="">Choose</option>{% for b in choices %}<option value="{{ b.backup }}">{{ b.backup }}{% if b.base %} (needs {{ b.base }}){% endif %}</option>{% endfor %}</select></label>
+{{ m.pick("Database in the backup", "source", "databases", value="app") }}
+<label>New database <input name="new" placeholder="app_restore" required pattern="[A-Za-z_][A-Za-z0-9_]*"></label>
+<button>Review</button></form>
+{% else %}<p>Nothing can be restored here: no finished backup is in the log. {{ problems|join(' ') }}</p>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,43 @@
+{
+  "clickhouse": {
+    "nodes": ["10.0.0.11", "10.0.0.12", "10.0.0.13"],
+    "http_port": 8123,
+    "cluster": "ch_cluster",
+    "backup_collection": "backup_s3"
+  },
+  "web": {
+    "title": "ClickHouse Console",
+    "allowed_hosts": ["localhost", "127.0.0.1"],
+    "cookie_secure": true,
+    "trusted_proxies": [],
+    "tls_cert": "",
+    "tls_key": "",
+    "session_idle_minutes": 30,
+    "session_max_hours": 8,
+    "max_sessions": 200
+  },
+  "limits": {
+    "concurrent_queries": 6,
+    "panel_max_seconds": 10,
+    "panel_max_threads": 2,
+    "panel_max_memory_mb": 512,
+    "cache_mb": 16,
+    "sql_max_seconds": 60,
+    "sql_max_threads": 4,
+    "sql_max_memory_mb": 4096,
+    "sql_max_rows": 1000,
+    "csv_max_rows": 100000,
+    "max_response_mb": 20,
+    "change_max_seconds": 600
+  },
+  "features": {
+    "sql_read": false,
+    "sql_write": false,
+    "users": false,
+    "operations": false,
+    "tables": false,
+    "backups": false,
+    "recovery": false
+  },
+  "read_only": false
+}

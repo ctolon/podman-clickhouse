@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block main %}
+<h1>Replica recovery</h1>
+<p class="alert warn">Ask the person responsible for the cluster before you use this page. A node that is only down, or a Keeper without majority, needs neither of these two commands. Read docs/OPERATIONS.md first.</p>
+{% for p in panels %}{{ m.panel(p) }}{% endfor %}
+<div class="forms risk">
+<form method="post" action="/recovery/restore">{{ m.csrf() }}<h3>Restore a replica</h3>
+<p>For a table that is read-only because its metadata in Keeper is lost, while the data is still on the disk. The console checks both before it offers the statement.</p>
+{{ m.table_fields(database, table) }}{{ m.node_select() }}<button class="danger">Review</button></form>
+<form method="post" action="/recovery/drop">{{ m.csrf() }}<h3>Drop a lost replica</h3>
+<p>Removes the entries of a machine that will never come back. The console refuses while the replica is active or its node answers.</p>
+<label>Name of the lost replica <input name="replica" required placeholder="replica-3" autocapitalize="none" spellcheck="false"></label>
+{{ m.pick("Database", "database", "databases", value=database) }}{{ m.pick("Table", "table", "tables", false, table, "database", "empty: the whole database") }}
+{{ m.node_select() }}<p>Choose a node that is alive, in the same shard.</p><button class="danger">Review</button></form>
+</div>
+{% endblock %}

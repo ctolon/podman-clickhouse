@@ -1,0 +1,60 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: clickhouse-nodes
+  labels: { stage: deps }
+data:
+  NODE1_IP: 10.0.0.11                                   # CHANGE_ME: the three ClickHouse VMs
+  NODE2_IP: 10.0.0.12
+  NODE3_IP: 10.0.0.13
+---
+# Shared by web, worker and the migration job
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: langfuse-config
+  labels: { stage: deps }
+data:
+  NEXTAUTH_URL: https://langfuse.example.com            # CHANGE_ME: public address
+  HOSTNAME: "0.0.0.0"
+  TELEMETRY_ENABLED: "false"
+  AUTH_DISABLE_SIGNUP: "false"                          # set to "true" once the first administrator exists
+
+  # --- ClickHouse
+  CLICKHOUSE_URL: http://clickhouse-proxy:8123
+  CLICKHOUSE_MIGRATION_URL: clickhouse://clickhouse-proxy:9000
+  CLICKHOUSE_MIGRATION_SSL: "false"
+  CLICKHOUSE_USER: langfuse
+  CLICKHOUSE_DB: langfuse
+  CLICKHOUSE_CLUSTER_ENABLED: "true"
+  CLICKHOUSE_CLUSTER_NAME: default
+  # Spill value of the langfuse profile. The Langfuse default (32 GB) is far above the 3 GB query limit
+  CLICKHOUSE_MAX_BYTES_BEFORE_EXTERNAL_GROUP_BY: "1610612736"
+  # pods x connections must stay below max_concurrent_queries_for_user (60): 4 web + 2 worker, 10 each
+  CLICKHOUSE_MAX_OPEN_CONNECTIONS: "10"
+  # Fewer, larger INSERTs: one per table and worker every 5 s instead of every second
+  LANGFUSE_INGESTION_CLICKHOUSE_WRITE_INTERVAL_MS: "5000"
+  LANGFUSE_INGESTION_CLICKHOUSE_WRITE_BATCH_SIZE: "1000"
+  # The migration job does this, so that several web pods never migrate at the same time
+  LANGFUSE_AUTO_POSTGRES_MIGRATION_DISABLED: "true"
+  LANGFUSE_AUTO_CLICKHOUSE_MIGRATION_DISABLED: "true"
+
+  # --- Redis
+  REDIS_HOST: langfuse-redis
+  REDIS_PORT: "6379"
+
+  # --- Object storage. Its own bucket, never the ClickHouse backup bucket
+  LANGFUSE_S3_EVENT_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_EVENT_UPLOAD_PREFIX: events/
+  LANGFUSE_S3_EVENT_UPLOAD_REGION: us-east-1
+  LANGFUSE_S3_EVENT_UPLOAD_ENDPOINT: http://10.0.0.30:9000            # CHANGE_ME
+  LANGFUSE_S3_EVENT_UPLOAD_FORCE_PATH_STYLE: "true"
+  LANGFUSE_S3_MEDIA_UPLOAD_BUCKET: langfuse
+  LANGFUSE_S3_MEDIA_UPLOAD_PREFIX: media/
+  LANGFUSE_S3_MEDIA_UPLOAD_REGION: us-east-1
+  LANGFUSE_S3_MEDIA_UPLOAD_ENDPOINT: https://s3.example.com           # CHANGE_ME: must be reachable from browsers
+  LANGFUSE_S3_MEDIA_UPLOAD_INTERNAL_ENDPOINT: http://10.0.0.30:9000   # CHANGE_ME: the same storage, seen from the pods
+  LANGFUSE_S3_MEDIA_UPLOAD_FORCE_PATH_STYLE: "true"
+  # Fields above 2 MiB go to object storage instead of ClickHouse
+  LANGFUSE_OBSERVATION_FIELD_OVERFLOW_ENABLED: "true"
+  LANGFUSE_OBSERVATION_FIELD_SIZE_LIMIT_BYTES: "2097152"

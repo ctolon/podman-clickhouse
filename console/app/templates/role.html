@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% macro who() %}{{ m.csrf() }}<input type="hidden" name="kind" value="role"><input type="hidden" name="name" value="{{ r.name }}">{% endmacro %}
+{% block main %}
+<h1>{{ r.name }} <small>role{% if r.storage == 'users_xml' %}, defined in an XML file{% endif %}</small></h1>
+{% for p in panels %}{{ m.panel(p) }}{% endfor %}
+{% if editable %}
+<h2>Change this role</h2>
+<div class="forms">
+<form method="post" action="/users/grant">{{ who() }}<h3>Grant privileges</h3>
+{{ m.pick("Database", "database", "databases") }}{{ m.pick("Table", "table", "tables", false, "", "database", "empty: all tables") }}
+{{ m.pick("Columns", "columns", "columns", false, "", "database,table", "empty: all columns", "Only for SELECT and INSERT on one table. Separate with commas.", true) }}
+<fieldset class="wide"><legend>Privileges</legend>{% for p in privileges %}<label class="check"><input type="checkbox" name="privileges" value="{{ p }}"> {{ p }}</label>{% endfor %}</fieldset>
+<button>Review</button></form>
+<form method="post" action="/users/grant-role">{{ who() }}<h3>Include another role</h3>
+{{ m.pick("Role", "role", "roles") }}<button>Review</button></form>
+<form method="post" action="/users/role-profile">{{ who() }}<h3>Add a settings profile</h3>
+{{ m.pick("Profile", "profile", "profiles") }}<button>Review</button></form>
+</div>
+<div class="forms risk">
+<form method="post" action="/users/drop">{{ who() }}<h3>Drop the role</h3>
+<p>Everybody who has it loses its rights.</p><button class="danger">Review</button></form>
+</div>
+{% endif %}
+{% endblock %}

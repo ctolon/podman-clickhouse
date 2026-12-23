@@ -1,0 +1,39 @@
+<clickhouse>
+    <!-- 4 CPU / 12 GiB VM: server container 8.5 GiB, server limit 7 GiB, Keeper 2 GiB, ~1.5 GiB left for the OS -->
+    <max_server_memory_usage>7516192768</max_server_memory_usage>
+    <max_server_memory_usage_to_ram_ratio>0.85</max_server_memory_usage_to_ram_ratio>
+    <merges_mutations_memory_usage_soft_limit>2684354560</merges_mutations_memory_usage_soft_limit>
+    <mark_cache_size>536870912</mark_cache_size>
+    <uncompressed_cache_size>0</uncompressed_cache_size>
+    <!-- The defaults (1 to 5 GiB each) do not fit in 7 GiB. Langfuse searches prompts through text indexes. -->
+    <primary_index_cache_size>268435456</primary_index_cache_size>
+    <index_mark_cache_size>134217728</index_mark_cache_size>
+    <text_index_tokens_cache_size>67108864</text_index_tokens_cache_size>
+    <text_index_header_cache_size>67108864</text_index_header_cache_size>
+    <text_index_postings_cache_size>134217728</text_index_postings_cache_size>
+    <vector_similarity_index_cache_size>134217728</vector_similarity_index_cache_size>
+    <parquet_metadata_cache_size>67108864</parquet_metadata_cache_size>
+    <!-- mlock needs IPC_LOCK, which a rootless container does not have -->
+    <mlock_executable>false</mlock_executable>
+
+    <!-- Above the sum of the per-user limits (app_rw 40, app_ro 30, langfuse 60), so no workload can lock out another -->
+    <max_concurrent_queries>150</max_concurrent_queries>
+    <max_thread_pool_size>2000</max_thread_pool_size>
+
+    <!-- 28 threads x ratio 1 = 28 merge/mutation slots. Never go below 25: tables with a PROJECTION
+         (Langfuse has one) are checked against the built-in thresholds 20 and 25 and could not be created.
+         Keep the ratio at 1: with more slots than threads, a node that has fallen behind can stop replicating for good.
+         Most of these threads wait. The thresholds in 50-merge-tree.xml depend on this value and
+         keep large merges at about 4 at a time. -->
+    <background_pool_size>28</background_pool_size>
+    <background_merges_mutations_concurrency_ratio>1</background_merges_mutations_concurrency_ratio>
+    <background_fetches_pool_size>4</background_fetches_pool_size>
+    <background_common_pool_size>4</background_common_pool_size>
+    <background_move_pool_size>2</background_move_pool_size>
+    <background_schedule_pool_size>64</background_schedule_pool_size>
+    <background_message_broker_schedule_pool_size>4</background_message_broker_schedule_pool_size>
+    <background_distributed_schedule_pool_size>4</background_distributed_schedule_pool_size>
+
+    <!-- Keeps a recovering replica from saturating network and disk (100 MiB/s) -->
+    <max_replicated_fetches_network_bandwidth_for_server>104857600</max_replicated_fetches_network_bandwidth_for_server>
+</clickhouse>

@@ -1,0 +1,18 @@
+[Unit]
+Description=ClickHouse server + Keeper (rootless podman-compose)
+StartLimitIntervalSec=0
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+WorkingDirectory=@ROOT@
+Environment=PATH=%h/.local/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/usr/bin/env podman-compose up -d
+ExecStop=/usr/bin/env podman-compose down
+Restart=on-failure
+RestartSec=10
+TimeoutStartSec=15min
+TimeoutStopSec=4min
+
+[Install]
+WantedBy=default.target

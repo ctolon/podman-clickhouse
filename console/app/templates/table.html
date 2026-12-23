@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block main %}
+<h1>{{ title }} <small>{{ t.engine }}</small></h1>
+{% set own = dict(database=t.database, table=t.table) %}
+{{ m.tabs((('columns', 'Columns'), ('parts', 'Partitions and parts'), ('definition', 'Definition')) + ((('change', 'Change'),) if changeable else ()), view, "/table", more=own) }}
+{% if view != 'change' %}
+<section class="panel"><h2>Facts</h2><dl class="facts">
+{% for k, v in (('Rows on this replica', count(t.total_rows) if t.total_rows is not none else ''), ('Size', size(t.total_bytes) if t.total_bytes else ''), ('Partitioned by', t.partition_key or 'not partitioned'), ('Sorted by', t.sorting_key), ('TTL', ttl or 'none, rows are kept forever'), ('Database type', 'Replicated: changes reach all nodes by themselves' if t.replicated_db else 'not Replicated: changes need ON CLUSTER'), ('Definition changed', t.changed), ('Comment', t.comment)) if v and (mergetree or k in ('Rows on this replica', 'Comment', 'Database type')) %}
+<div><dt>{{ k }}</dt><dd>{{ v }}</dd></div>
+{% endfor %}
+</dl>
+<p class="links"><a href="{{ link('/queries', view='recent', hours=24, text=t.table) }}">Queries on this table</a>
+{% if on('sql_read') %}<a href="{{ link('/sql', sql='SELECT * FROM ' ~ t.database ~ '.' ~ t.table ~ ' LIMIT 100') }}">Open in SQL</a>{% endif %}
+{% if on('operations') and mergetree %}<a href="{{ link('/operations', **own) }}">Operations</a>{% endif %}
+{% if on('recovery') and mergetree %}<a href="{{ link('/recovery', **own) }}">Replica recovery</a>{% endif %}</p>
+</section>
+{% endif %}
+{% if view == 'definition' %}<section class="panel"><h2>Definition</h2><pre data-copy>{{ t.ddl }}</pre></section>{% endif %}
+{% for p in panels %}{{ m.panel(p) }}{% endfor %}
+{% if view == 'change' %}
+<div class="forms">
+<form method="post" action="/tables/comment">{{ m.this(t) }}<h3>Comment</h3>
+<label>For <select name="column"><option value="">The table</option>{% for x in columns %}<option value="{{ x }}">Column {{ x }}</option>{% endfor %}</select></label>
+<label>Text <input name="comment" value="{{ t.comment }}" maxlength="500"></label><button>Review</button></form>
+{% if mergetree %}
+{% if dates %}
+<form method="post" action="/tables/ttl">{{ m.this(t) }}<h3>Delete old rows automatically</h3>
+<label>Time column <select name="column">{% for d in dates %}<option>{{ d }}</option>{% endfor %}</select></label>
+<label>Keep for days <input name="days" type="number" min="1" max="10000" required></label>
+<button>Review</button></form>
+{% endif %}
+{% if ttl or parts %}
+<form method="post" action="/tables/materialize">{{ m.this(t) }}<h3>Apply to old data</h3>
+<label>What <select name="what">{% for x in parts %}<option value="{{ x.kind }}:{{ x.name }}">{{ x.kind|capitalize }} {{ x.name }}</option>{% endfor %}{% if ttl %}<option value="ttl">TTL: delete expired rows now</option>{% endif %}</select></label>
+<p>New indexes and projections only cover new parts until you do this.</p><button>Review</button></form>
+{% endif %}
+{% endif %}
+</div>
+<h2 class="risk">Deletes data</h2>
+<div class="forms risk">
+{% if mergetree %}
+{% if ttl %}
+<form method="post" action="/tables/ttl">{{ m.this(t) }}<h3>Remove the TTL</h3><input type="hidden" name="action" value="remove">
+<p>Deletes nothing. Rows are then kept forever and the disk fills up.</p><button class="danger">Review</button></form>
+{% endif %}
+<form method="post" action="/tables/partition">{{ m.this(t) }}<h3>Detach or drop a partition</h3>
+{{ m.pick("Partition ID", "partition", "partitions", with="database,table") }}
+<fieldset><legend>Action</legend><label class="check"><input type="radio" name="action" value="detach" checked> Detach: keep the files</label><label class="check"><input type="radio" name="action" value="drop"> Drop: delete the rows</label></fieldset>
+<button class="danger">Review</button></form>
+<form method="post" action="/tables/truncate">{{ m.this(t) }}<h3>Empty the table</h3>
+<p>Deletes all rows and keeps the definition.</p><button class="danger">Review</button></form>
+{% endif %}
+<form method="post" action="/tables/drop">{{ m.this(t) }}<h3>Drop the table</h3>
+<p>Deletes the table and its data on every node.</p><button class="danger">Review</button></form>
+</div>
+{% endif %}
+{% endblock %}

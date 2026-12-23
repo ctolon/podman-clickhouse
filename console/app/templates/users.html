@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block main %}
+<h1>Users and roles</h1>
+{{ m.tabs((('users', 'Users and roles'), ('grants', 'Rights'), ('limits', 'Limits and policies'), ('activity', 'Activity')) + ((('add', 'Add'),) if edit else ()), view, "/users") }}
+{% for p in panels %}{{ m.panel(p) }}{% endfor %}
+{% if view == 'add' and edit %}
+<div class="forms">
+<form method="post" action="/users/create" autocomplete="off">{{ m.csrf() }}<h3>User</h3>
+<label>Name <input name="name" required maxlength="63" autocapitalize="none" spellcheck="false"></label>
+<label>Password <input name="password" type="password" autocomplete="new-password" minlength="16"><small>Empty: a strong one is generated and shown once.</small></label>
+<label>Allowed addresses <textarea name="hosts" rows="2" required placeholder="10.0.2.0/24"></textarea><small>Networks of the person or application. Queries with cluster() may also need the nodes: {{ nodes|join(', ') }}</small></label>
+<fieldset data-filter><legend>Roles</legend>{% for r in roles %}<label class="check"><input type="checkbox" name="roles" value="{{ r }}"> {{ r }}</label>{% else %}<p>Create a role first.</p>{% endfor %}</fieldset>
+<label>Valid until <input name="until" type="date"><small>Empty: no end.</small></label>
+<button>Review</button></form>
+<form method="post" action="/users/create-role">{{ m.csrf() }}<h3>Role</h3>
+<label>Name <input name="name" required maxlength="63" autocapitalize="none" spellcheck="false"></label>
+<label>Settings profile <select name="profile"><option value="">None</option>{% for p in profiles %}<option>{{ p }}</option>{% endfor %}</select><small>Sets the limits, for example readonly and memory.</small></label>
+<label class="check"><input type="checkbox" name="remote" value="1"> May use cluster() queries (REMOTE)</label>
+<p>Grant privileges on the page of the role afterwards.</p>
+<button>Review</button></form>
+<form method="post" action="/users/quota">{{ m.csrf() }}<h3>Quota</h3>
+<label>Name <input name="name" required maxlength="63"></label>
+{{ m.pick("Role", "role", "roles") }}
+<label>Per hours <input name="hours" type="number" min="1" max="720" value="1" required></label>
+<label>Queries <input name="queries" type="number" min="1"></label>
+<label>Read volume in GB <input name="read_gb" type="number" min="1"></label>
+<label>Execution time in seconds <input name="seconds" type="number" min="1"></label>
+<button>Review</button></form>
+<form method="post" action="/users/policy">{{ m.csrf() }}<h3>Row policy</h3>
+<label>Name <input name="name" required maxlength="55"></label>
+{{ m.table_fields() }}{{ m.pick("Role", "role", "roles") }}
+<label>Condition <input name="condition" required placeholder="country = 'TR'"><small>The role sees only rows for which this is true.</small></label>
+<button>Review</button></form>
+<form method="post" action="/users/profile" class="broad">{{ m.csrf() }}<h3>Settings profile</h3>
+<div class="row"><label>Name <input name="name" required maxlength="63"></label>
+<label>Based on <select name="parent"><option value="">None</option>{% for p in profiles %}<option>{{ p }}</option>{% endfor %}</select></label>{{ m.pick("For role", "role", "roles", false, placeholder="empty: nobody yet") }}</div>
+{% for i in range(4) %}<div class="row settings">{{ m.pick("Setting", "setting", "settings", loop.first) }}<label>Value <input name="value"></label><label>Lowest <input name="low"></label><label>Highest <input name="high"></label>
+<label>Change by users <select name="rule"><option value="">within the limits</option><option value="CONST">never</option></select></label></div>{% endfor %}
+<button>Review</button></form>
+<form method="post" action="/users/profile-setting">{{ m.csrf() }}<h3>Change one setting of a profile</h3>
+{{ m.pick("Profile", "name", "profiles") }}{{ m.pick("Setting", "setting", "settings") }}
+<label>Value <input name="value"></label><label>Lowest <input name="low"></label><label>Highest <input name="high"></label>
+<label>Change by users <select name="rule"><option value="">within the limits</option><option value="CONST">never</option></select></label>
+<fieldset><legend>Action</legend><label class="check"><input type="radio" name="action" value="set" checked> Set</label><label class="check"><input type="radio" name="action" value="remove"> Remove from the profile</label></fieldset>
+<button>Review</button></form>
+</div>
+{% endif %}
+{% endblock %}

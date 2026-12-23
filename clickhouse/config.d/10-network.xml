@@ -1,0 +1,14 @@
+<clickhouse>
+    <!-- Listen only on this VM's IP and localhost -->
+    <listen_host from_env="NODE_IP"/>
+    <listen_host>127.0.0.1</listen_host>
+    <http_port>8123</http_port>
+    <tcp_port>9000</tcp_port>
+    <interserver_http_port>9009</interserver_http_port>
+    <interserver_http_host from_env="NODE_IP"/>
+    <!-- Unused protocols are off -->
+    <mysql_port remove="1"/>
+    <postgresql_port remove="1"/>
+    <max_connections>1024</max_connections>
+    <keep_alive_timeout>10</keep_alive_timeout>
+</clickhouse>

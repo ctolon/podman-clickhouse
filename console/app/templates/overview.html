@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block main %}
+<h1>Overview</h1>
+<p class="lead">{{ m.state('ok' if up == cluster|length else 'bad' if up * 2 <= cluster|length else 'warn', '%d of %d nodes up' % (up, cluster|length)) }}
+{% if backup %}Last finished backup {{ backup }} ago.{% endif %}</p>
+<section class="panel" id="attention"><h2>Needs attention{% if problems %} <small>{{ problems|length }}</small>{% endif %}</h2>
+{% if problems %}<ul class="todo">{% for s, where, text, url in problems %}<li>{{ m.state(s, 'problem' if s == 'bad' else 'check') }} <strong>{{ where }}</strong> <a href="{{ url }}">{{ text }}</a></li>{% endfor %}</ul>
+{% elif known %}<p class="empty">Nothing. All checks are fine.</p>{% else %}<p class="empty">Your user may not see the numbers of the server, so nothing was checked.</p>{% endif %}
+</section>
+<div class="nodes">
+{% for n in cluster %}
+<section class="panel node">
+<h2>{{ n.node }} {{ m.state(n.state, n.status) }}</h2>
+{% for x in n.meters %}<div class="meter {{ x.state }}"><span>{{ x.title }}</span><span>{{ x.text }}</span><progress max="100" value="{{ x.percent }}" aria-label="{{ x.title }} on {{ n.node }}: {{ x.percent }} %"></progress></div>{% endfor %}
+{% if n.facts %}<dl>{% for k, v in n.facts %}<div><dt>{{ k }}</dt><dd>{{ v }}</dd></div>{% endfor %}</dl>{% endif %}
+{% if n.note %}<p class="note">{{ n.note }}</p>{% endif %}
+</section>
+{% endfor %}
+</div>
+<h2>Last hour <small><a href="/metrics">More metrics</a></small></h2>
+<div class="charts">{% for g in charts %}{{ m.chart(g) }}{% endfor %}</div>
+{% endblock %}

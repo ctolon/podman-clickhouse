@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block main %}
+<h1>Search <small>{{ q }}</small></h1>
+{% for group, items in results|groupby('group') %}
+<section class="panel"><h2>{{ group }} <small>{{ items|length }}</small></h2><ul class="plainlist">{% for r in items %}<li><a href="{{ r.url }}">{{ r.text }}</a></li>{% endfor %}</ul></section>
+{% else %}<p class="empty">Nothing found. Search for a page, a table, a user, a role or a query ID. You only find what your user may see.</p>{% endfor %}
+{% endblock %}

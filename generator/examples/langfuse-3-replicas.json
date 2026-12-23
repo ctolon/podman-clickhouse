@@ -1,0 +1,14 @@
+{
+  "shards": 1,
+  "replicas": 3,
+  "ram_gb": 32,
+  "cpus": 8,
+  "disk_gb": 1000,
+  "langfuse": true,
+  "nodes": [
+    { "id": 1, "ip": "10.0.0.11" },
+    { "id": 2, "ip": "10.0.0.12" },
+    { "id": 3, "ip": "10.0.0.13" }
+  ],
+  "env": { "APP_CIDR": "10.0.1.0/24", "LANGFUSE_CIDR": "10.0.4.0/24", "S3_HOST": "10.0.0.20:9100" }
+}

@@ -1,0 +1,7 @@
+[Unit]
+Description=ClickHouse backup (BACKUP TO S3)
+
+[Service]
+Type=oneshot
+ExecStart=@ROOT@/scripts/backup.sh auto
+TimeoutStartSec=20h

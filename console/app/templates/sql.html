@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block main %}
+<h1>SQL</h1>
+<form class="sql" method="post" action="/sql" data-run="{{ run }}">
+{{ m.csrf() }}<input type="hidden" name="run" value="{{ run }}">
+<label for="sql">Statement</label>
+<div class="editor"><textarea id="sql" name="sql" rows="10" spellcheck="false" autocapitalize="none" autocomplete="off" required aria-describedby="sql-help"{% if not result %} autofocus{% endif %}>{{ sql }}</textarea></div>
+<p class="note" id="sql-help">{% if on('sql_read') %}Read-only: at most {{ limits.sql_max_seconds }} seconds, {{ limits.sql_max_rows }} rows here and {{ limits.csv_max_rows }} rows in the CSV file. {% endif %}{% if on('sql_write') %}Run with changes: shows a confirmation first. {% endif %}<span class="js">Ctrl+Enter runs, Ctrl+Space completes, Tab accepts.</span></p>
+<div class="row">
+{{ m.node_select(any=true, selected=node) }}
+{% if on('sql_read') %}<button>Run read-only</button><button class="quiet" formaction="/sql/csv" data-download>Download CSV</button><button class="quiet" formaction="/sql/estimate">Estimate</button><button class="quiet" formaction="/sql/explain">Explain</button>{% endif %}
+<button class="quiet" formaction="/sql/format">Format</button>
+{% if on('sql_write') %}<button class="danger" formaction="/sql/write">Run with changes</button>{% endif %}
+</div>
+<p class="running" id="running" role="status" hidden><span></span> <button type="button" class="danger small">Stop the query</button></p>
+</form>
+{% if error %}<p class="alert bad" role="alert">{{ error }}</p>{% endif %}
+{% if result %}
+<section class="panel"><h2>{{ plan or 'Result' }}{% if not plan %} <small>{{ '{:,}'.format(result.rows|length) }} rows</small>{% endif %}</h2>
+<dl class="stats">{% for k, v in (('Node', result.node), ('Time', duration(result.seconds)), ('Rows read', '{:,}'.format(result.read_rows)), ('Data read', size(result.read_bytes)), ('Memory', size(result.memory)), ('Query ID', result.query_id)) %}<div><dt>{{ k }}</dt><dd>{{ v }}</dd></div>{% endfor %}</dl>
+{% if result.truncated %}<p class="alert warn">Only the first {{ limits.sql_max_rows }} rows are shown.</p>{% endif %}
+{% if plan_text %}<pre data-copy>{{ plan_text }}</pre>{% else %}{% include "result.html" %}{% endif %}
+{% if plan == 'Estimate' %}<p class="note">Parts, rows and marks that the query would read. The query itself was not run.</p>{% endif %}
+</section>
+{% endif %}
+{% if recent %}
+<section class="panel"><h2>Your last statements <small>only until you log out</small></h2>
+<ul class="recent">{% for r in recent %}<li><a href="{{ link('/sql', recent=r.key) }}"><span class="where">{{ r.time }}</span> {{ m.state('ok' if r.outcome == 'ok' else '' if r.outcome == 'proposed' else 'bad', r.outcome) }} <code>{{ r.sql|truncate(160) }}</code></a></li>{% endfor %}</ul></section>
+{% endif %}
+{% endblock %}

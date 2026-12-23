@@ -1,0 +1,29 @@
+# Needs the CloudNativePG operator. It creates the secret langfuse-pg-app, whose "uri" Langfuse uses.
+# Users, projects, API keys and prompts live here: configure a backup as well (docs/LANGFUSE.md).
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: langfuse-pg
+  labels: { stage: deps }
+spec:
+  instances: 3                         # one per Kubernetes node
+  imageName: ghcr.io/cloudnative-pg/postgresql:17
+  bootstrap:
+    initdb:
+      database: langfuse
+      owner: langfuse
+  postgresql:
+    parameters:
+      timezone: UTC                    # required by Langfuse
+      max_connections: "200"
+      shared_buffers: 1GB
+  affinity:
+    enablePodAntiAffinity: true
+    topologyKey: kubernetes.io/hostname
+    podAntiAffinityType: required
+  storage:
+    size: 20Gi
+    # storageClass: CHANGE_ME          # default class if omitted
+  resources:
+    requests: { cpu: 500m, memory: 4Gi }
+    limits: { memory: 4Gi }

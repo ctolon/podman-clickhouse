@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% import "macros.html" as m with context %}
+{% block main %}
+<h1>Queries</h1>
+{{ m.tabs(views, view, "/queries", more=dict(same, user=user, text=text)) }}
+{% if view != 'running' %}
+<form class="filter" method="get" action="/queries"><input type="hidden" name="view" value="{{ view }}">
+{{ m.period(p, periods) }}
+{{ m.pick("User", "user", "query_users", false, user, placeholder="all") }}
+<label>Text in the query <input name="text" value="{{ text }}"></label>
+<button>Show</button>
+</form>
+{% endif %}
+{% for p in panels %}{{ m.panel(p) }}{% endfor %}
+{% if view != 'running' %}<p class="note">From system.query_log of all nodes, kept 14 days. New queries appear after a few seconds. The answer is reused for one minute. Queries that the pages of this console send are left out.</p>{% endif %}
+{% endblock %}

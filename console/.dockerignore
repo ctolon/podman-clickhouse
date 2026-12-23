@@ -1,0 +1,5 @@
+*
+!app
+!requirements.txt
+!wheels
+**/__pycache__

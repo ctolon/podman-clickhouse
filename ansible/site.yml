@@ -1,0 +1,55 @@
+# Installs, changes and upgrades the cluster. Safe to re-run: only nodes whose configuration changed are
+# restarted, one at a time, and only while all other nodes are healthy.
+- name: Prepare the machines
+  hosts: clickhouse:keeper
+  become: true
+  tags: [host]
+  pre_tasks:
+    - name: Check that the secrets exist
+      ansible.builtin.stat:
+        path: "{{ ch_secrets_file }}"
+      delegate_to: localhost
+      become: false
+      run_once: true
+      register: ch_secrets
+    - name: Stop without secrets
+      ansible.builtin.assert:
+        that: ch_secrets.stat.exists
+        fail_msg: "Run ./scripts/gen-secrets.sh in the repository first"
+      run_once: true
+  roles: [common, sizing, host]
+
+- name: Deploy ClickHouse, one node at a time
+  hosts: clickhouse:keeper
+  become: true
+  serial: 1
+  any_errors_fatal: true
+  tags: [cluster]
+  roles: [common, sizing, cluster]
+
+- name: Wait for the cluster and create the databases
+  hosts: clickhouse
+  become: true
+  tags: [cluster]
+  roles: [common]
+  tasks:
+    - name: Wait until the node is ready
+      ansible.builtin.command: "{{ ch_probe }}"
+      register: ch_ready
+      until: ch_ready.rc == 0
+      retries: 60
+      delay: 5
+      changed_when: false
+    - name: Read the user ID
+      ansible.builtin.command: "id -u {{ ch_service_user }}"
+      register: ch_id
+      changed_when: false
+    - name: Create the databases
+      ansible.builtin.command: ./scripts/init-db.sh
+      args:
+        chdir: "{{ ch_project_dir }}"
+      environment:
+        XDG_RUNTIME_DIR: "/run/user/{{ ch_id.stdout }}"
+      become_user: "{{ ch_service_user }}"
+      run_once: true
+      changed_when: false

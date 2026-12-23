@@ -1,0 +1,3 @@
+ch_packages: [podman, uidmap, dbus-user-session, python3-venv, curl, openssl, chrony, acl]
+ch_time_service: chrony
+ch_firewall_default: ufw

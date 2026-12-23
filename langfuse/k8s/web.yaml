@@ -1,0 +1,126 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: langfuse-web
+  labels: { app: langfuse-web, stage: app }
+spec:
+  # replicas is managed by the HorizontalPodAutoscaler
+  strategy:
+    rollingUpdate: { maxSurge: 1, maxUnavailable: 0 }
+  selector:
+    matchLabels: { app: langfuse-web }
+  template:
+    metadata:
+      labels: { app: langfuse-web }
+    spec:
+      terminationGracePeriodSeconds: 120
+      automountServiceAccountToken: false
+      # Service links would inject variables such as REDIS_PORT=tcp://...
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1001
+        seccompProfile: { type: RuntimeDefault }
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels: { app: langfuse-web }
+      containers:
+        - name: web
+          image: docker.io/langfuse/langfuse
+          ports:
+            - { name: http, containerPort: 3000 }
+          envFrom:
+            - configMapRef: { name: langfuse-config }
+            - secretRef: { name: langfuse-secrets }
+          env:
+            - name: DATABASE_URL
+              valueFrom:
+                secretKeyRef: { name: langfuse-pg-app, key: uri }
+          startupProbe:
+            httpGet: { path: /api/public/health, port: http }
+            periodSeconds: 5
+            failureThreshold: 36
+          livenessProbe:
+            httpGet: { path: /api/public/health, port: http }
+            periodSeconds: 20
+            timeoutSeconds: 10
+            failureThreshold: 5
+          readinessProbe:
+            httpGet: { path: /api/public/ready, port: http }
+            periodSeconds: 5
+            timeoutSeconds: 5
+          resources:
+            requests: { cpu: "1", memory: 2Gi }
+            limits: { memory: 4Gi }
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: { drop: [ALL] }
+          volumeMounts:
+            - { name: tmp, mountPath: /tmp }
+      volumes:
+        - name: tmp
+          emptyDir: { sizeLimit: 1Gi }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: langfuse-web
+  labels: { stage: app }
+spec:
+  selector: { app: langfuse-web }
+  ports:
+    - { name: http, port: 3000, targetPort: http }
+---
+# Needs metrics-server. Before raising maxReplicas, lower CLICKHOUSE_MAX_OPEN_CONNECTIONS accordingly
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: langfuse-web
+  labels: { stage: app }
+spec:
+  scaleTargetRef: { apiVersion: apps/v1, kind: Deployment, name: langfuse-web }
+  minReplicas: 2
+  maxReplicas: 4
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: { type: Utilization, averageUtilization: 60 }
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: langfuse-web
+  labels: { stage: app }
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels: { app: langfuse-web }
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: langfuse
+  labels: { stage: app }
+  # Allow large trace batches. The annotation depends on the controller; this one is for ingress-nginx
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: 50m
+spec:
+  ingressClassName: nginx                               # CHANGE_ME
+  tls:
+    - hosts: [langfuse.example.com]                     # CHANGE_ME
+      secretName: langfuse-tls
+  rules:
+    - host: langfuse.example.com                        # CHANGE_ME
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: langfuse-web
+                port: { name: http }

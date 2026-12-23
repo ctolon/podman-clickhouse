@@ -1,0 +1,23 @@
+# Defaults of every play. Do not edit: override them in inventory/group_vars/all.yml
+ch_repo: "{{ playbook_dir }}/.."
+ch_service_user: clickhouse
+ch_project_dir: "/home/{{ ch_service_user }}/clickhouse-podman"
+ch_data_root: /srv/clickhouse
+ch_version: 26.8.73.10
+ch_image_registry: docker.io
+ch_pip_index_url: https://pypi.org/simple
+ch_podman_compose_version: 1.6.0
+ch_firewall: auto
+ch_extra_client_ports: []
+ch_langfuse_enabled: true
+ch_langfuse_cidr: ""
+ch_alert_webhook_url: ""
+ch_s3_scheme: http
+ch_s3_bucket: clickhouse-backups
+ch_secrets_file: "{{ ch_repo }}/secrets.env"
+# Exit code 0 when this machine serves its role: replica not lagging, Keeper in quorum
+ch_probe_host: "{{ inventory_hostname }}"
+ch_probe: >-
+  curl -fsS --fail-early -m 5 -o /dev/null
+  {{ 'http://127.0.0.1:8123/replicas_status' if ch_probe_host in groups['clickhouse'] else '' }}
+  {{ '-o /dev/null http://127.0.0.1:9182/ready' if ch_probe_host in groups['keeper'] else '' }}
